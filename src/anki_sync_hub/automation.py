@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import json
+import shutil
 import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar
 
+from anki import errors as anki_errors
 from anki import sync_pb2
 from anki.collection import Collection
 from anki.sync import SyncAuth
@@ -16,6 +18,10 @@ T = TypeVar("T")
 
 
 class AutomationConflict(RuntimeError):
+    pass
+
+
+class AutomationUnavailable(RuntimeError):
     pass
 
 
@@ -54,11 +60,19 @@ class AutomationClient:
     def search_notes(
         self, principal: MCPPrincipal, query: str, limit: int = 50
     ) -> list[dict[str, Any]]:
+        query = query.strip()
+        if not query:
+            raise ValueError("Search query must not be blank.")
+        if len(query) > 2000:
+            raise ValueError("Search query is too long.")
         if not 1 <= limit <= 100:
             raise ValueError("Limit must be between 1 and 100.")
 
         def operation(collection: Collection) -> list[dict[str, Any]]:
-            note_ids = collection.find_notes(query)[:limit]
+            try:
+                note_ids = collection.find_notes(query)[:limit]
+            except (anki_errors.SearchError, anki_errors.InvalidInput) as error:
+                raise ValueError(f"Invalid search query: {error}") from error
             notes = []
             for note_id in note_ids:
                 note = collection.get_note(note_id)
@@ -81,16 +95,32 @@ class AutomationClient:
         note_type: str = "Basic",
         tags: list[str] | None = None,
     ) -> dict[str, Any]:
+        deck = deck.strip()
+        if not deck or len(deck) > 250:
+            raise ValueError("Deck name must contain 1-250 characters.")
+        note_type = note_type.strip()
+        if not note_type or len(note_type) > 250:
+            raise ValueError("Note type must contain 1-250 characters.")
         if not fields:
             raise ValueError("At least one note field is required.")
         if len(fields) > 100 or any(len(value) > 100_000 for value in fields.values()):
             raise ValueError("The note exceeds the supported field limits.")
+        cleaned_tags: list[str] = []
+        for tag in tags or []:
+            stripped = tag.strip()
+            if not stripped:
+                continue
+            if any(char.isspace() for char in stripped):
+                raise ValueError("Tags must not contain whitespace.")
+            if len(stripped) > 100:
+                raise ValueError("Tags must contain at most 100 characters.")
+            cleaned_tags.append(stripped)
 
         def operation(collection: Collection) -> dict[str, Any]:
             model = collection.models.by_name(note_type)
             if model is None:
                 raise ValueError(f"Unknown note type: {note_type}")
-            deck_id = collection.decks.id(deck.strip(), create=True)
+            deck_id = collection.decks.id(deck, create=True)
             if deck_id is None:
                 raise RuntimeError("Anki did not create or resolve the deck.")
             note = collection.new_note(model)
@@ -99,9 +129,16 @@ class AutomationClient:
                 raise ValueError(f"Unknown fields for {note_type}: {', '.join(sorted(unknown))}")
             for field_name, value in fields.items():
                 note[field_name] = value
-            note.tags = tags or []
-            changes = collection.add_note(note, deck_id)
-            return {"noteId": note.id, "cardCount": changes.count, "deck": deck}
+            note.tags = cleaned_tags
+            try:
+                changes = collection.add_note(note, deck_id)
+            except anki_errors.InvalidInput as error:
+                raise ValueError(str(error)) from error
+            return {
+                "noteId": note.id,
+                "cardCount": changes.count,
+                "deck": collection.decks.name(deck_id),
+            }
 
         return self._run(principal, "create_note", operation, mutate=True)
 
@@ -113,28 +150,38 @@ class AutomationClient:
         *,
         mutate: bool,
     ) -> T:
+        if not principal.host_key:
+            raise AutomationUnavailable(
+                "Sync credentials are not initialized for this account. Reset the sync password."
+            )
         lock = self._lock_for(principal.sync_user_id)
         with lock:
             user_dir = self.data_dir / str(principal.sync_user_id)
             user_dir.mkdir(parents=True, exist_ok=True)
             collection_path = user_dir / "collection.anki2"
             initial_replica = not collection_path.exists()
+            initial_sync_completed = False
             collection = Collection(str(collection_path))
             auth = SyncAuth(hkey=principal.host_key, endpoint=self.sync_endpoint)
             try:
-                collection = self._synchronize(
+                collection, pre_sync_state = self._synchronize(
                     collection,
                     collection_path,
                     auth,
                     allow_initial_download=initial_replica,
                 )
+                initial_sync_completed = True
+                empty_server_bootstrap = (
+                    pre_sync_state == sync_pb2.SyncCollectionResponse.NO_CHANGES
+                    and self._collection_never_synced(collection)
+                )
                 result = operation(collection)
                 if mutate:
-                    collection = self._synchronize(
+                    collection, _ = self._synchronize(
                         collection,
                         collection_path,
                         auth,
-                        allow_mutation_upload=True,
+                        allow_mutation_upload=empty_server_bootstrap,
                     )
                     self.database.add_audit_log(
                         principal.sync_user_id,
@@ -145,6 +192,22 @@ class AutomationClient:
                 return result
             finally:
                 collection.close()
+                if initial_replica and not initial_sync_completed:
+                    self._cleanup_replica(user_dir)
+
+    @staticmethod
+    def _collection_never_synced(collection: Collection) -> bool:
+        try:
+            row = collection.db.first("SELECT ls, usn FROM col")
+        except Exception:
+            return False
+        if row is None:
+            return True
+        return int(row[0] or 0) == 0 and int(row[1] or 0) <= 0
+
+    @staticmethod
+    def _cleanup_replica(user_dir: Path) -> None:
+        shutil.rmtree(user_dir, ignore_errors=True)
 
     @staticmethod
     def _synchronize(
@@ -154,35 +217,44 @@ class AutomationClient:
         *,
         allow_initial_download: bool = False,
         allow_mutation_upload: bool = False,
-    ) -> Collection:
-        output = collection.sync_collection(auth, sync_media=False)
-        if output.required in {
-            sync_pb2.SyncCollectionResponse.NO_CHANGES,
-            sync_pb2.SyncCollectionResponse.NORMAL_SYNC,
-        }:
-            return collection
-        if output.required == sync_pb2.SyncCollectionResponse.FULL_DOWNLOAD:
-            collection.full_upload_or_download(
-                auth=auth, server_usn=output.server_media_usn, upload=False
-            )
-            collection.close()
-            return Collection(str(collection_path))
-        if output.required == sync_pb2.SyncCollectionResponse.FULL_UPLOAD:
-            collection.full_upload_or_download(
-                auth=auth, server_usn=output.server_media_usn, upload=True
-            )
-            return collection
-        if output.required == sync_pb2.SyncCollectionResponse.FULL_SYNC and allow_initial_download:
-            collection.full_upload_or_download(
-                auth=auth, server_usn=output.server_media_usn, upload=False
-            )
-            collection.close()
-            return Collection(str(collection_path))
-        if output.required == sync_pb2.SyncCollectionResponse.FULL_SYNC and allow_mutation_upload:
-            collection.full_upload_or_download(
-                auth=auth, server_usn=output.server_media_usn, upload=True
-            )
-            return collection
+    ) -> tuple[Collection, int]:
+        try:
+            output = collection.sync_collection(auth, sync_media=False)
+            if output.required in {
+                sync_pb2.SyncCollectionResponse.NO_CHANGES,
+                sync_pb2.SyncCollectionResponse.NORMAL_SYNC,
+            }:
+                return collection, output.required
+            if output.required == sync_pb2.SyncCollectionResponse.FULL_DOWNLOAD:
+                collection.full_upload_or_download(
+                    auth=auth, server_usn=output.server_media_usn, upload=False
+                )
+                collection.close()
+                return Collection(str(collection_path)), output.required
+            if output.required == sync_pb2.SyncCollectionResponse.FULL_UPLOAD:
+                collection.full_upload_or_download(
+                    auth=auth, server_usn=output.server_media_usn, upload=True
+                )
+                return collection, output.required
+            if (
+                output.required == sync_pb2.SyncCollectionResponse.FULL_SYNC
+                and allow_initial_download
+            ):
+                collection.full_upload_or_download(
+                    auth=auth, server_usn=output.server_media_usn, upload=False
+                )
+                collection.close()
+                return Collection(str(collection_path)), output.required
+            if (
+                output.required == sync_pb2.SyncCollectionResponse.FULL_SYNC
+                and allow_mutation_upload
+            ):
+                collection.full_upload_or_download(
+                    auth=auth, server_usn=output.server_media_usn, upload=True
+                )
+                return collection, output.required
+        except (anki_errors.NetworkError, anki_errors.SyncError) as error:
+            raise AutomationUnavailable(f"Sync service error: {error}") from error
         raise AutomationConflict(
             "Anki requires a full-sync choice. Resolve it in the browser before retrying."
         )

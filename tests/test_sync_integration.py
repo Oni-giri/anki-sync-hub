@@ -155,6 +155,41 @@ def test_automation_client_bootstraps_from_empty_server(tmp_path: Path) -> None:
         assert automation.create_deck(principal, "Created through API")["name"] == (
             "Created through API"
         )
+        with pytest.raises(ValueError, match="Invalid search query"):
+            automation.search_notes(principal, "deck:(")
+
+
+def test_failed_initial_replica_sync_cleans_up_for_retry(tmp_path: Path) -> None:
+    from anki_sync_hub.automation import AutomationUnavailable
+
+    with _sync_server(tmp_path) as (port, password, password_hash):
+        endpoint = f"http://127.0.0.1:{port}/"
+        seed = Collection(str(tmp_path / "seed.anki2"))
+        auth = seed.sync_login("alice", password, endpoint)
+        model = seed.models.by_name("Basic")
+        assert model is not None
+        note = seed.new_note(model)
+        note["Front"] = "Recovered question"
+        note["Back"] = "Recovered answer"
+        deck_id = seed.decks.id("Recovered", create=True)
+        assert deck_id is not None
+        seed.add_note(note, deck_id)
+        _resolve_initial_sync(seed, auth)
+        seed.close()
+
+        database = Database(tmp_path / "control" / "control.db")
+        database.migrate()
+        host_key = derive_sync_host_key("alice", password_hash)
+        user = database.create_sync_user("alice", password_hash, host_key)
+        principal = MCPPrincipal(1, user.id, user.username, host_key, frozenset({"read", "write"}))
+
+        offline = AutomationClient(tmp_path / "automation", "http://127.0.0.1:9/", database)
+        with pytest.raises(AutomationUnavailable):
+            offline.list_decks(principal)
+        assert not (tmp_path / "automation" / str(user.id) / "collection.anki2").exists()
+
+        online = AutomationClient(tmp_path / "automation", endpoint, database)
+        assert "Recovered" in {deck["name"] for deck in online.list_decks(principal)}
 
 
 def test_supervisor_reloads_password_without_container_restart(tmp_path: Path) -> None:

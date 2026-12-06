@@ -83,6 +83,16 @@ function closeMcpGuide() {
   else mcpGuide.removeAttribute("open");
 }
 
+function formatErrorDetail(detail, fallback) {
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (Array.isArray(detail) && detail.length) {
+    return detail
+      .map((item) => (item && typeof item === "object" ? item.msg || JSON.stringify(item) : String(item)))
+      .join("; ");
+  }
+  return fallback;
+}
+
 async function api(path, options = {}) {
   const response = await fetch(path, {
     credentials: "same-origin",
@@ -92,7 +102,7 @@ async function api(path, options = {}) {
   let body = {};
   try { body = await response.json(); } catch (_) { /* no JSON body */ }
   if (!response.ok) {
-    const error = new Error(body.detail || `Request failed (${response.status})`);
+    const error = new Error(formatErrorDetail(body.detail, `Request failed (${response.status})`));
     error.status = response.status;
     throw error;
   }
@@ -162,7 +172,7 @@ function renderTokens(tokens) {
     button.textContent = token.revoked_at ? "Revoked" : "Revoke";
     button.disabled = Boolean(token.revoked_at);
     button.addEventListener("click", async () => {
-      try { await api(`/api/mcp-tokens/${token.id}`, { method: "DELETE", body: "{}" }); await loadDashboard(); }
+      try { await api(`/api/mcp-tokens/${token.id}`, { method: "DELETE" }); await loadDashboard(); }
       catch (error) { say(error.message); }
     });
     row.append(label, button);
@@ -195,7 +205,10 @@ async function loadDashboard() {
     updateMcpGuide();
     const pill = document.querySelector("#service-pill");
     pill.textContent = status.syncService;
-    pill.className = `pill ${status.syncService === "running" ? "good" : "waiting"}`;
+    const pillTone = status.syncService === "running"
+      ? "good"
+      : (status.syncService.startsWith("error:") || status.syncService === "stopped" ? "error" : "waiting");
+    pill.className = `pill ${pillTone}`;
     renderUsers(status.syncUsers);
     renderTokenUsers(status.syncUsers);
     renderTokens(tokens);
@@ -215,17 +228,31 @@ async function boot() {
 }
 
 document.querySelector("#setup-form").addEventListener("submit", async (event) => {
-  event.preventDefault(); say("Initializing…");
-  const data = Object.fromEntries(new FormData(event.currentTarget));
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (form.dataset.submitting === "true") return;
+  form.dataset.submitting = "true";
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  say("Initializing…");
+  const data = Object.fromEntries(new FormData(form));
   try { await api("/api/setup", { method: "POST", body: JSON.stringify(data) }); await loadDashboard(); }
   catch (error) { say(error.message); }
+  finally { delete form.dataset.submitting; submit.disabled = false; }
 });
 
 document.querySelector("#login-form").addEventListener("submit", async (event) => {
-  event.preventDefault(); say("Signing in…");
-  const data = Object.fromEntries(new FormData(event.currentTarget));
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (form.dataset.submitting === "true") return;
+  form.dataset.submitting = "true";
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  say("Signing in…");
+  const data = Object.fromEntries(new FormData(form));
   try { await api("/api/login", { method: "POST", body: JSON.stringify(data) }); await loadDashboard(); }
   catch (error) { say(error.message); }
+  finally { delete form.dataset.submitting; submit.disabled = false; }
 });
 
 syncUserForm.addEventListener("input", () => saySyncUser());
@@ -305,13 +332,21 @@ mcpTokenForm.addEventListener("submit", async (event) => {
   } catch (error) { say(error.message); }
   finally {
     delete mcpTokenForm.dataset.submitting;
-    submit.disabled = false;
+    submit.disabled = document.querySelector("#token-user").disabled;
   }
 });
 
 document.querySelector("#logout-button").addEventListener("click", async () => {
-  try { await api("/api/logout", { method: "POST", body: "{}" }); show("login"); }
-  catch (error) { say(error.message); }
+  try {
+    await api("/api/logout", { method: "POST", body: "{}" });
+    latestMcpToken = "YOUR_TOKEN";
+    const output = document.querySelector("#token-result");
+    output.replaceChildren();
+    output.classList.add("hidden");
+    updateMcpGuide();
+    closeMcpGuide();
+    show("login");
+  } catch (error) { say(error.message); }
 });
 document.querySelector("#refresh-button").addEventListener("click", loadDashboard);
 document.querySelector("#copy-url").addEventListener("click", async () => {

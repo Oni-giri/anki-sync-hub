@@ -1,13 +1,30 @@
-version: "3.7"
+# Anki Sync Hub (web, sync, mcp), adapted for umbrelOS 2.0+:
+#   1. All sibling service URLs use full Umbrel container names
+#      (`anki-sync-hub_<service>_1`) instead of bare service names on
+#      umbrel_main_network.
+#   2. Every service exposes a local 127.0.0.1 healthcheck and uses
+#      health-gated `depends_on` (`condition: service_healthy`).
+#   3. Admin login is seeded on first start from Umbrel's `${APP_PASSWORD}`.
+#
+# Umbrel login bypass audit (PROXY_AUTH_WHITELIST):
+#   - `/api/v1` and `/api/v1/*`: called by scripts/apps; every route (including
+#     `/api/v1/openapi.json`) is wrapped by BearerTokenMiddleware requiring a
+#     non-revoked per-account access token (`ash_*`) for an enabled sync user.
+#   - `/mcp` and `/mcp/*`: called by Streamable HTTP MCP clients; protected by
+#     the same BearerTokenMiddleware.
+#   - `/sync`, `/sync/*`, `/msync`, `/msync/*`: called by native Anki Desktop,
+#     AnkiDroid, and AnkiMobile clients; authenticated by Anki's sync protocol
+#     against PBKDF2-hashed per-user sync credentials in `anki.syncserver`.
+#   - Admin UI and admin API routes (`/`, `/assets/*`, `/api/setup*`,
+#     `/api/login`, `/api/logout`, `/api/status`, `/api/sync-users*`,
+#     `/api/mcp-tokens*`) stay behind Umbrel's login gateway.
 
 services:
   app_proxy:
     environment:
       APP_HOST: anki-sync-hub_web_1
       APP_PORT: 8080
-      # Admin API routes use the owner's session and same-origin write checks.
-      # Sync, REST API, and MCP clients use their own application credentials.
-      PROXY_AUTH_WHITELIST: "/api/*,/sync/*,/msync/*,/mcp,/mcp/*"
+      PROXY_AUTH_WHITELIST: "/api/v1,/api/v1/*,/sync,/sync/*,/msync,/msync/*,/mcp,/mcp/*"
 
   web:
     image: ghcr.io/oni-giri/anki-sync-hub:0.1.9@sha256:a50a7752c6444f7d3a0adee8a17ba1608d2fd4605361eb27e303279115458fa5
@@ -18,8 +35,8 @@ services:
     stop_grace_period: 30s
     environment:
       ANKI_HUB_DATA_DIR: /data
-      ANKI_HUB_SYNC_URL: http://sync:8081
-      ANKI_HUB_MCP_URL: http://mcp:8082
+      ANKI_HUB_SYNC_URL: http://anki-sync-hub_sync_1:8081
+      ANKI_HUB_MCP_URL: http://anki-sync-hub_mcp_1:8082
       # Umbrel displays these credentials in the standard app details dialog.
       # The password is hashed into the database only when no owner exists.
       ANKI_HUB_ADMIN_USERNAME: admin
@@ -27,8 +44,16 @@ services:
     volumes:
       - ${APP_DATA_DIR}/data:/data
     depends_on:
-      - sync
-      - mcp
+      sync:
+        condition: service_healthy
+      mcp:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "anki-sync-hub", "healthcheck", "web"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   sync:
     image: ghcr.io/oni-giri/anki-sync-hub:0.1.9@sha256:a50a7752c6444f7d3a0adee8a17ba1608d2fd4605361eb27e303279115458fa5
@@ -42,6 +67,12 @@ services:
       ANKI_HUB_SYNC_PORT: "8081"
     volumes:
       - ${APP_DATA_DIR}/data:/data
+    healthcheck:
+      test: ["CMD", "anki-sync-hub", "healthcheck", "sync"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   mcp:
     image: ghcr.io/oni-giri/anki-sync-hub:0.1.9@sha256:a50a7752c6444f7d3a0adee8a17ba1608d2fd4605361eb27e303279115458fa5
@@ -52,9 +83,16 @@ services:
     stop_grace_period: 30s
     environment:
       ANKI_HUB_DATA_DIR: /data
-      ANKI_HUB_SYNC_URL: http://sync:8081
+      ANKI_HUB_SYNC_URL: http://anki-sync-hub_sync_1:8081
       ANKI_HUB_MCP_PORT: "8082"
     volumes:
       - ${APP_DATA_DIR}/data:/data
     depends_on:
-      - sync
+      sync:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "anki-sync-hub", "healthcheck", "mcp"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s

@@ -192,3 +192,74 @@ def test_original_icon_is_served_as_svg(tmp_path: Path) -> None:
     assert icon.status_code == 200
     assert icon.headers["content-type"].startswith("image/svg+xml")
     assert "Anki Sync Hub" in icon.text
+
+
+def test_origin_normalization_and_api_404_and_validation(tmp_path: Path) -> None:
+    settings = Settings(
+        data_dir=tmp_path,
+        listen_host="127.0.0.1",
+        listen_port=8080,
+        sync_internal_url="http://127.0.0.1:9",
+        session_ttl_seconds=3600,
+        cookie_secure=False,
+    )
+    app = create_app(settings)
+
+    with TestClient(app) as client:
+        assert client.get("/api/does-not-exist").status_code == 404
+        assert client.get("/sync").status_code == 404
+
+        setup = client.post(
+            "/api/setup",
+            headers={"Origin": "http://TestServer:80"},
+            json={"username": "owner", "password": "correct horse battery staple"},
+        )
+        assert setup.status_code == 201
+
+        user = client.post(
+            "/api/sync-users",
+            headers={"Origin": "http://testserver"},
+            json={"username": "bob@example.com", "password": "another long password"},
+        )
+        assert user.status_code == 201
+
+        blank_token = client.post(
+            "/api/mcp-tokens",
+            headers={"Origin": "http://testserver"},
+            json={"sync_user_id": user.json()["id"], "name": "   ", "scopes": ["read"]},
+        )
+        assert blank_token.status_code == 422
+
+        empty_scopes = client.post(
+            "/api/mcp-tokens",
+            headers={"Origin": "http://testserver"},
+            json={"sync_user_id": user.json()["id"], "name": "agent", "scopes": []},
+        )
+        assert empty_scopes.status_code == 422
+
+
+def test_sync_healthcheck_handles_waiting_and_error_states(tmp_path: Path) -> None:
+    from anki_sync_hub.db import Database
+    from anki_sync_hub.supervisor import check_sync_health
+
+    settings = Settings(
+        data_dir=tmp_path,
+        listen_host="127.0.0.1",
+        listen_port=8080,
+        sync_internal_url="http://127.0.0.1:9",
+        session_ttl_seconds=3600,
+        cookie_secure=False,
+        sync_port=9,
+    )
+    database = Database(settings.database_path)
+    assert not check_sync_health(settings, database)
+
+    database.migrate()
+    database.set_runtime_state("sync_service", "waiting-for-user")
+    assert check_sync_health(settings, database)
+
+    database.set_runtime_state("sync_service", "error:1")
+    assert not check_sync_health(settings, database)
+
+    database.set_runtime_state("sync_service", "stopped")
+    assert not check_sync_health(settings, database)

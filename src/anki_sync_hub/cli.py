@@ -7,7 +7,7 @@ import uvicorn
 
 from .config import Settings
 from .db import Database
-from .supervisor import SyncSupervisor
+from .supervisor import SyncSupervisor, check_sync_health, probe_http_health
 
 
 def main() -> int:
@@ -16,6 +16,8 @@ def main() -> int:
     subparsers.add_parser("web", help="run the browser control plane and gateway")
     subparsers.add_parser("sync-supervisor", help="run the official sync service supervisor")
     subparsers.add_parser("mcp", help="run the authenticated MCP service")
+    hc = subparsers.add_parser("healthcheck", help="check health of a service")
+    hc.add_argument("service", choices=("web", "sync", "mcp"))
     args = parser.parse_args()
 
     logging.basicConfig(
@@ -23,6 +25,14 @@ def main() -> int:
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     settings = Settings.from_env()
+
+    if args.command == "healthcheck":
+        if args.service == "web":
+            return 0 if probe_http_health(settings.listen_port) else 1
+        if args.service == "mcp":
+            return 0 if probe_http_health(settings.mcp_port) else 1
+        database = Database(settings.database_path)
+        return 0 if check_sync_health(settings, database) else 1
 
     if args.command == "web":
         from .main import create_app

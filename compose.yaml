@@ -15,14 +15,16 @@ services:
     volumes:
       - ./data:/data
     depends_on:
-      - sync
-      - mcp
+      sync:
+        condition: service_healthy
+      mcp:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      test: ["CMD", "anki-sync-hub", "healthcheck", "web"]
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 30s
 
   sync:
     image: anki-sync-hub:dev
@@ -34,6 +36,12 @@ services:
       ANKI_HUB_SYNC_PORT: "8081"
     volumes:
       - ./data:/data
+    healthcheck:
+      test: ["CMD", "anki-sync-hub", "healthcheck", "sync"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   mcp:
     image: anki-sync-hub:dev
@@ -47,4 +55,11 @@ services:
     volumes:
       - ./data:/data
     depends_on:
-      - sync
+      sync:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "anki-sync-hub", "healthcheck", "mcp"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s

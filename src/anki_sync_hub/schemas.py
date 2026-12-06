@@ -2,17 +2,36 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+
+def _require_non_blank(value: str, label: str, max_length: int) -> str:
+    stripped = value.strip()
+    if not stripped:
+        raise ValueError(f"{label} must not be blank.")
+    if len(stripped) > max_length:
+        raise ValueError(f"{label} must contain at most {max_length} characters.")
+    return stripped
 
 
 class OwnerSetup(BaseModel):
     username: str = Field(min_length=1, max_length=128)
     password: str = Field(min_length=12, max_length=1024)
 
+    @field_validator("username")
+    @classmethod
+    def _validate_username(cls, value: str) -> str:
+        return _require_non_blank(value, "Username", 128)
+
 
 class LoginRequest(BaseModel):
     username: str = Field(min_length=1, max_length=128)
     password: str = Field(min_length=1, max_length=1024)
+
+    @field_validator("username")
+    @classmethod
+    def _validate_username(cls, value: str) -> str:
+        return _require_non_blank(value, "Username", 128)
 
 
 class SyncUserCreate(OwnerSetup):
@@ -31,12 +50,23 @@ class MCPTokenCreate(BaseModel):
     sync_user_id: int = Field(gt=0)
     name: str = Field(min_length=1, max_length=80)
     scopes: set[Literal["read", "write", "destructive"]] = Field(
-        default_factory=lambda: {"read", "write"}
+        default_factory=lambda: {"read", "write"},
+        min_length=1,
     )
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name(cls, value: str) -> str:
+        return _require_non_blank(value, "Token name", 80)
 
 
 class DeckCreate(BaseModel):
     name: str = Field(min_length=1, max_length=250)
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name(cls, value: str) -> str:
+        return _require_non_blank(value, "Deck name", 250)
 
 
 class NoteCreate(BaseModel):
@@ -44,3 +74,28 @@ class NoteCreate(BaseModel):
     fields: dict[str, str] = Field(min_length=1, max_length=100)
     note_type: str = Field(default="Basic", min_length=1, max_length=250)
     tags: list[str] = Field(default_factory=list, max_length=100)
+
+    @field_validator("deck")
+    @classmethod
+    def _validate_deck(cls, value: str) -> str:
+        return _require_non_blank(value, "Deck name", 250)
+
+    @field_validator("note_type")
+    @classmethod
+    def _validate_note_type(cls, value: str) -> str:
+        return _require_non_blank(value, "Note type", 250)
+
+    @field_validator("tags")
+    @classmethod
+    def _validate_tags(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for tag in value:
+            stripped = tag.strip()
+            if not stripped:
+                continue
+            if any(char.isspace() for char in stripped):
+                raise ValueError("Tags must not contain whitespace.")
+            if len(stripped) > 100:
+                raise ValueError("Tags must contain at most 100 characters.")
+            cleaned.append(stripped)
+        return cleaned

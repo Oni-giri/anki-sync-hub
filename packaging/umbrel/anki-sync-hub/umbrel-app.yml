@@ -1,8 +1,10 @@
-manifestVersion: 1
+manifestVersion: 2.0
 id: anki-sync-hub
+storage:
+  dataRoot: data
 category: automation
 name: Anki Sync Hub
-version: "0.1.9"
+version: "0.1.10"
 tagline: Private Anki sync and AI deck automation
 description: >-
   Run a private Anki sync service on your Umbrel, manage sync accounts from a
@@ -10,21 +12,43 @@ description: >-
   scoped MCP endpoint.
 
 
+  🛠️ SET-UP INSTRUCTIONS
+
+
   Sign in as admin with the generated password shown in Umbrel's app details,
   then create your first Anki sync account in the browser. No SSH,
   configuration-file editing, or container restart is required.
 
 
-  This app is intended for your local network or a private Tailscale network.
-  Do not expose its plain HTTP endpoint directly to the public internet.
+  🤖 AI ASSISTANTS
+
+
+  Create a per-account access token (`ash_*`) in the browser UI and open the
+  Connection guide for your MCP Streamable HTTP endpoint (`/mcp`) and REST API
+  base URL (`/api/v1`). Only clients on your LAN or Tailscale network can
+  connect.
+
+
+  ⚠️ GOOD TO KNOW
+
+
+  Requires umbrelOS 2.0 or newer. Designed for your local network or a private
+  Tailscale network — do not expose plain HTTP directly to the public internet.
+
+
+  Non-browser protocol routes (`/api/v1`, `/api/v1/*`, `/sync`, `/sync/*`,
+  `/msync`, `/msync/*`, `/mcp`, `/mcp/*`) bypass Umbrel login and enforce
+  native Anki sync credentials or scoped bearer tokens. The browser UI and
+  admin API remain behind Umbrel login.
 
 
   Anki is a registered trademark of Ankitects Pty Ltd. This project is not
   affiliated with or endorsed by Ankitects.
 releaseNotes: >-
-  Adds a bearer-token REST API for listing and creating decks, searching notes,
-  and adding notes. REST and MCP share per-account read/write tokens, and the
-  connection guide now includes endpoints, an OpenAPI schema, and a cURL example.
+  Fixes REST API root proxying (/api/v1), narrows Umbrel auth bypasses so admin
+  routes stay behind Umbrel login, switches inter-service networking to full
+  container hostnames, adds service healthchecks, backfills legacy sync host
+  keys, and hardens automation error handling and input validation.
 developer: Oni-giri
 website: https://github.com/Oni-giri/anki-sync-hub
 dependencies: []

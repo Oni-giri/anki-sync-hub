@@ -143,3 +143,47 @@ def test_rest_api_uses_access_token_scopes(tmp_path: Path, monkeypatch) -> None:
     assert created_note.json() == {"noteId": 4, "cardCount": 1, "deck": "Languages"}
     assert openapi.status_code == 200
     assert set(openapi.json()["paths"]) == {"/", "/decks", "/notes"}
+
+
+def test_mcp_health_and_error_mapping(tmp_path: Path, monkeypatch) -> None:
+    from anki_sync_hub.automation import AutomationUnavailable
+
+    settings = Settings(
+        data_dir=tmp_path,
+        listen_host="127.0.0.1",
+        listen_port=8080,
+        sync_internal_url="http://127.0.0.1:9",
+        session_ttl_seconds=3600,
+        cookie_secure=False,
+    )
+    database = Database(settings.database_path)
+    database.migrate()
+    user = database.create_sync_user("alice", "hash", "host-key")
+    write_token = "ash_write_token"
+    database.create_mcp_token(
+        user.id, "writer", write_token[:12], hash_token(write_token), {"read", "write"}
+    )
+
+    def _fail_unavailable(self, principal):
+        raise AutomationUnavailable("Sync service error: offline")
+
+    monkeypatch.setattr(AutomationClient, "list_decks", _fail_unavailable)
+    app = create_mcp_app(settings)
+    headers = {"Authorization": f"Bearer {write_token}"}
+    with TestClient(app) as client:
+        assert client.get("/health").status_code == 200
+        assert client.get("/health").json() == {"status": "ok"}
+        assert client.get("/api/v1/decks", headers=headers).status_code == 503
+        assert (
+            client.post("/api/v1/decks", headers=headers, json={"name": "   "}).status_code == 422
+        )
+        bad_tags = client.post(
+            "/api/v1/notes",
+            headers=headers,
+            json={
+                "deck": "Languages",
+                "fields": {"Front": "Hello", "Back": "Hi"},
+                "tags": ["bad tag"],
+            },
+        )
+        assert bad_tags.status_code == 422

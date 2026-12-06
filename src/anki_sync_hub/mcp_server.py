@@ -11,12 +11,13 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from starlette.applications import Starlette
+from starlette.requests import Request
 from starlette.responses import JSONResponse
-from starlette.routing import Mount
+from starlette.routing import Mount, Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import __version__
-from .automation import AutomationClient, AutomationConflict
+from .automation import AutomationClient, AutomationConflict, AutomationUnavailable
 from .config import Settings
 from .db import Database, MCPPrincipal
 from .schemas import DeckCreate, NoteCreate
@@ -37,12 +38,17 @@ class BearerTokenMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        if scope.get("path") == "/health" and scope.get("method") in {"GET", "HEAD"}:
+            await self.app(scope, receive, send)
+            return
         headers = {key.lower(): value for key, value in scope.get("headers", [])}
         authorization = headers.get(b"authorization", b"").decode("latin-1")
         scheme, _, raw_token = authorization.partition(" ")
         principal = None
         if scheme.lower() == "bearer" and raw_token:
-            principal = self.database.authenticate_mcp_token(hash_token(raw_token))
+            principal = await anyio.to_thread.run_sync(
+                self.database.authenticate_mcp_token, hash_token(raw_token)
+            )
         if principal is None:
             response = JSONResponse(
                 {"error": "A valid access-token bearer token is required."},
@@ -95,6 +101,10 @@ async def _run_automation[T](operation: Callable[..., T], *args: object) -> T:
         return await anyio.to_thread.run_sync(operation, *args)
     except AutomationConflict as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except AutomationUnavailable as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)
+        ) from error
     except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)
@@ -157,6 +167,10 @@ def _create_rest_api(automation: AutomationClient) -> FastAPI:
         )
 
     return api
+
+
+async def _health(_request: Request) -> JSONResponse:
+    return JSONResponse({"status": "ok"})
 
 
 def create_mcp_app(settings: Settings | None = None) -> ASGIApp:
@@ -254,6 +268,7 @@ def create_mcp_app(settings: Settings | None = None) -> ASGIApp:
 
     app = Starlette(
         routes=[
+            Route("/health", _health, methods=["GET", "HEAD"]),
             Mount("/api/v1", app=_create_rest_api(automation)),
             Mount("/", app=mcp_app),
         ],

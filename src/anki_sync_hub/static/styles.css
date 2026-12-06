@@ -180,6 +180,10 @@ select,
   color: var(--warning);
 }
 
+.pill.error {
+  color: var(--danger);
+}
+
 .pill.neutral {
   color: var(--text-helper);
 }

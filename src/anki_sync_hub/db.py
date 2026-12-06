@@ -8,7 +8,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-SCHEMA_VERSION = 2
+from .security import derive_sync_host_key
+
+SCHEMA_VERSION = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +76,10 @@ class Database:
                 if current < 2:
                     self._migration_2(db)
                     self._record_migration(db, 2)
+                    current = 2
+                if current < 3:
+                    self._migration_3(db)
+                    self._record_migration(db, 3)
 
     @staticmethod
     def _record_migration(db: sqlite3.Connection, version: int) -> None:
@@ -128,6 +134,15 @@ class Database:
             db.execute(statement)
 
     @staticmethod
+    def _migration_3(db: sqlite3.Connection) -> None:
+        rows = db.execute(
+            "SELECT id, username, password_hash FROM sync_users WHERE host_key = ''"
+        ).fetchall()
+        for row in rows:
+            host_key = derive_sync_host_key(row["username"], row["password_hash"])
+            db.execute("UPDATE sync_users SET host_key = ? WHERE id = ?", (host_key, row["id"]))
+
+    @staticmethod
     def _migration_2(db: sqlite3.Connection) -> None:
         statements = (
             "ALTER TABLE sync_users ADD COLUMN host_key TEXT NOT NULL DEFAULT ''",
@@ -154,6 +169,15 @@ class Database:
         )
         for statement in statements:
             db.execute(statement)
+
+    @staticmethod
+    def _migration_3(db: sqlite3.Connection) -> None:
+        rows = db.execute(
+            "SELECT id, username, password_hash FROM sync_users WHERE host_key = ''"
+        ).fetchall()
+        for row in rows:
+            host_key = derive_sync_host_key(row["username"], row["password_hash"])
+            db.execute("UPDATE sync_users SET host_key = ? WHERE id = ?", (host_key, row["id"]))
 
     def owner_exists(self) -> bool:
         with self.connect() as db:

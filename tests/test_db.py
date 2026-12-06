@@ -54,3 +54,28 @@ def test_proxy_metrics_are_aggregated(tmp_path: Path) -> None:
             "updated_at": database.metrics()[0]["updated_at"],
         }
     ]
+
+
+def test_migration_3_backfills_missing_host_keys(tmp_path: Path) -> None:
+    database = Database(tmp_path / "control.db")
+    with database.connect() as conn:
+        conn.execute(
+            "CREATE TABLE schema_migrations "
+            "(version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)"
+        )
+        database._migration_1(conn)
+        database._record_migration(conn, 1)
+        database._migration_2(conn)
+        database._record_migration(conn, 2)
+        conn.execute(
+            "INSERT INTO sync_users(username, password_hash, host_key, enabled, "
+            "created_at, updated_at) "
+            "VALUES ('legacy', '$pbkdf2-sha256$i=600000,l=32$abc$def', '', 1, 1, 1)"
+        )
+
+    database.migrate()
+    token_id = database.create_mcp_token(1, "agent", "ash_prefix", "token-hash", {"read"})
+    assert token_id > 0
+    principal = database.authenticate_mcp_token("token-hash")
+    assert principal is not None
+    assert principal.host_key != ""

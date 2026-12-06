@@ -6,6 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import anyio
 import httpx
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.responses import FileResponse
@@ -42,7 +43,40 @@ STATIC_DIR = Path(__file__).with_name("static")
 def _directory_size(path: Path) -> int:
     if not path.exists():
         return 0
-    return sum(item.stat().st_size for item in path.rglob("*") if item.is_file())
+    total = 0
+    for item in path.rglob("*"):
+        try:
+            if item.is_file() and not item.is_symlink():
+                total += item.stat().st_size
+        except OSError:
+            continue
+    return total
+
+
+def _normalize_netloc(netloc: str, scheme: str) -> str:
+    lowered = netloc.strip().lower()
+    if scheme == "http" and lowered.endswith(":80"):
+        return lowered[:-3]
+    if scheme == "https" and lowered.endswith(":443"):
+        return lowered[:-4]
+    return lowered
+
+
+def _origin_matches_host(origin: str | None, host: str | None) -> bool:
+    if not origin or not host:
+        return False
+    parsed = urlsplit(origin)
+    if parsed.scheme not in {"http", "https"}:
+        return False
+    if parsed.username is not None or parsed.password is not None:
+        return False
+    if not parsed.netloc or parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
+        return False
+    return _normalize_netloc(parsed.netloc, parsed.scheme) == _normalize_netloc(host, parsed.scheme)
+
+
+def _cookie_secure(request: Request, settings: Settings) -> bool:
+    return settings.cookie_secure or request.url.scheme == "https"
 
 
 def _bootstrap_owner(database: Database, settings: Settings) -> None:
@@ -104,7 +138,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ):
             origin = request.headers.get("origin")
             host = request.headers.get("host")
-            if not origin or not host or urlsplit(origin).netloc != host:
+            if not _origin_matches_host(origin, host):
                 return Response("Origin does not match this server.", status_code=403)
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -127,14 +161,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"configured": database.owner_exists()}
 
     @app.post("/api/setup", status_code=201)
-    async def setup(payload: OwnerSetup, response: Response) -> dict[str, str]:
+    async def setup(payload: OwnerSetup, request: Request, response: Response) -> dict[str, str]:
         if database.owner_exists():
             raise HTTPException(status_code=409, detail="Setup is already complete.")
         username = payload.username.strip()
         if not username or len(username) > 128:
             raise HTTPException(status_code=422, detail="Invalid owner username.")
         try:
-            password_hash = hash_owner_password(payload.password)
+            password_hash = await anyio.to_thread.run_sync(hash_owner_password, payload.password)
             database.create_owner(username, password_hash)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
@@ -146,7 +180,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             SESSION_COOKIE,
             token,
             httponly=True,
-            secure=settings.cookie_secure,
+            secure=_cookie_secure(request, settings),
             samesite="strict",
             max_age=settings.session_ttl_seconds,
             path="/",
@@ -154,9 +188,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "configured"}
 
     @app.post("/api/login")
-    async def login(payload: LoginRequest, response: Response) -> dict[str, str]:
+    async def login(payload: LoginRequest, request: Request, response: Response) -> dict[str, str]:
         row = database.owner_credentials(payload.username.strip())
-        if row is None or not verify_owner_password(payload.password, row["password_hash"]):
+        valid = (
+            await anyio.to_thread.run_sync(
+                verify_owner_password, payload.password, row["password_hash"]
+            )
+            if row is not None
+            else False
+        )
+        if not valid:
             raise HTTPException(status_code=401, detail="Invalid username or password.")
         token, token_hash = new_session_token()
         database.create_session(token_hash, settings.session_ttl_seconds)
@@ -164,7 +205,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             SESSION_COOKIE,
             token,
             httponly=True,
-            secure=settings.cookie_secure,
+            secure=_cookie_secure(request, settings),
             samesite="strict",
             max_age=settings.session_ttl_seconds,
             path="/",
@@ -173,25 +214,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/logout", dependencies=[Depends(require_owner)])
     async def logout(
+        request: Request,
         response: Response,
         session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
     ) -> dict[str, str]:
         if session:
             database.delete_session(hash_token(session))
-        response.delete_cookie(SESSION_COOKIE, path="/")
+        response.delete_cookie(
+            SESSION_COOKIE,
+            path="/",
+            httponly=True,
+            secure=_cookie_secure(request, settings),
+            samesite="strict",
+        )
         return {"status": "signed-out"}
 
     @app.get("/api/status", dependencies=[Depends(require_owner)])
     async def application_status() -> dict[str, object]:
         sync_state = database.runtime_state("sync_service")
+        sync_bytes = await anyio.to_thread.run_sync(_directory_size, settings.sync_dir)
+        automation_bytes = await anyio.to_thread.run_sync(_directory_size, settings.automation_dir)
         return {
             "version": __version__,
             "syncService": sync_state[0] if sync_state else "unknown",
             "syncStateUpdatedAt": sync_state[1] if sync_state else None,
             "syncUsers": [asdict(user) for user in database.list_sync_users()],
             "storage": {
-                "syncBytes": _directory_size(settings.sync_dir),
-                "automationBytes": _directory_size(settings.automation_dir),
+                "syncBytes": sync_bytes,
+                "automationBytes": automation_bytes,
             },
             "metrics": database.metrics(),
         }
@@ -200,7 +250,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def create_sync_user(payload: SyncUserCreate) -> dict[str, object]:
         try:
             username = validate_sync_username(payload.username)
-            password_hash = hash_sync_password(payload.password)
+            password_hash = await anyio.to_thread.run_sync(hash_sync_password, payload.password)
             host_key = derive_sync_host_key(username, password_hash)
             user = database.create_sync_user(username, password_hash, host_key)
         except ValueError as error:
@@ -221,7 +271,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="Sync user not found.")
         try:
             validate_password(payload.password)
-            password_hash = hash_sync_password(payload.password)
+            password_hash = await anyio.to_thread.run_sync(hash_sync_password, payload.password)
             host_key = derive_sync_host_key(username, password_hash)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
@@ -276,6 +326,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.http,
             database,
             settings.mcp_internal_url,
+            service_name="REST API",
+            trailing_slash=(path == ""),
         )
 
     @app.api_route(
@@ -302,6 +354,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.http,
             database,
             settings.sync_internal_url,
+            service_name="sync",
         )
 
     @app.api_route("/sync/{path:path}", methods=["GET", "POST"])
@@ -320,6 +373,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.http,
             database,
             settings.mcp_internal_url,
+            service_name="MCP",
         )
 
     @app.api_route("/mcp", methods=["GET", "POST", "DELETE"])
@@ -338,6 +392,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/{path:path}", include_in_schema=False)
     async def web_app(path: str) -> FileResponse:
+        if path == "api" or path.startswith("api/") or path in {"sync", "msync", "mcp"}:
+            raise HTTPException(status_code=404, detail="Not found.")
         return FileResponse(STATIC_DIR / "index.html")
 
     return app

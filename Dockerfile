@@ -24,7 +24,7 @@ RUN python -m pip install --no-cache-dir "." \
 
 USER 1000:1000
 
-EXPOSE 8080 8081
+EXPOSE 8080 8081 8082
 VOLUME ["/data"]
 
 ENTRYPOINT ["anki-sync-hub"]
