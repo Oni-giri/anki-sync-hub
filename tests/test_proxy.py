@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from anki_sync_hub.config import Settings
 from anki_sync_hub.main import create_app
+from anki_sync_hub.proxy import MAX_BUFFERED_BODY_BYTES
 
 
 def test_sync_gateway_streams_and_records_metrics(tmp_path: Path) -> None:
@@ -41,6 +42,45 @@ def test_sync_gateway_streams_and_records_metrics(tmp_path: Path) -> None:
     assert metrics[0]["requests"] == 1
     assert metrics[0]["request_bytes"] == 7
     assert metrics[0]["response_bytes"] == 16
+
+
+def test_gateway_sends_short_bodies_whole_and_streams_long_ones(tmp_path: Path) -> None:
+    settings = Settings(
+        data_dir=tmp_path,
+        listen_host="127.0.0.1",
+        listen_port=8080,
+        sync_internal_url="http://sync.internal:8081",
+        session_ttl_seconds=3600,
+        cookie_secure=False,
+    )
+    app = create_app(settings)
+    seen = []
+
+    class UpstreamStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b"ok"
+
+    async def upstream(request: httpx.Request) -> httpx.Response:
+        framing = {"content-length", "transfer-encoding"} & set(request.headers)
+        seen.append((framing, await request.aread()))
+        return httpx.Response(200, stream=UpstreamStream())
+
+    # Anki clients send chunked requests, which is what an iterator produces here.
+    short = [b"file", b"names"]
+    long = [b"a" * MAX_BUFFERED_BODY_BYTES, b"b", b"c" * 10]
+    with TestClient(app) as client:
+        original_client = app.state.http
+        app.state.http = httpx.AsyncClient(transport=httpx.MockTransport(upstream))
+        for chunks in (short, [], long):
+            assert client.post("/msync/downloadFiles", content=iter(chunks)).status_code == 200
+        client.portal.call(original_client.aclose)
+
+    assert seen == [
+        ({"content-length"}, b"filenames"),
+        ({"content-length"}, b""),
+        ({"transfer-encoding"}, b"".join(long)),
+    ]
+    assert app.state.database.metrics()[0]["request_bytes"] == 9 + len(b"".join(long))
 
 
 def test_rest_api_gateway_allows_bearer_writes_without_browser_origin(tmp_path: Path) -> None:

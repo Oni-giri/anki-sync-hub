@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: automation
 name: Anki Sync Hub
-version: "0.1.11"
+version: "0.1.12"
 tagline: Private Anki sync and AI deck automation
 description: >-
   Run a private Anki sync service on your Umbrel, manage sync accounts from a
@@ -50,6 +50,10 @@ releaseNotes: >-
   returned text in a note. The first upload for an account copies all of its
   existing media into the app's automation folder, so it can take a while and
   needs that much extra storage.
+
+
+  Fixes large media downloads that were cut off when Anki clients synced through
+  the app.
 developer: Oni-giri
 website: https://github.com/Oni-giri/anki-sync-hub
 dependencies: []

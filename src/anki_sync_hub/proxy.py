@@ -15,6 +15,9 @@ from .db import Database
 
 LOGGER = logging.getLogger(__name__)
 
+# Longer request bodies are streamed instead of being held in memory.
+MAX_BUFFERED_BODY_BYTES = 1024 * 1024
+
 HOP_BY_HOP_HEADERS = frozenset(
     {
         "connection",
@@ -113,8 +116,26 @@ async def proxy_sync_request(
     request_bytes = [0]
     response_bytes = [0]
 
-    async def incoming_body() -> AsyncIterator[bytes]:
-        async for chunk in request.stream():
+    body_stream = request.stream()
+
+    async def read_body() -> bytes | AsyncIterator[bytes]:
+        """Return a short body whole, or an iterator over a long one.
+
+        A streamed body ends with a separate empty chunk. Anki's sync server answers without
+        reading it and then resets the connection, which cuts off large responses such as
+        media downloads. A whole body is sent with a Content-Length and has no such chunk.
+        """
+        head = bytearray()
+        async for chunk in body_stream:
+            request_bytes[0] += len(chunk)
+            head.extend(chunk)
+            if len(head) > MAX_BUFFERED_BODY_BYTES:
+                return remaining_body(bytes(head))
+        return bytes(head)
+
+    async def remaining_body(head: bytes) -> AsyncIterator[bytes]:
+        yield head
+        async for chunk in body_stream:
             request_bytes[0] += len(chunk)
             yield chunk
 
@@ -140,7 +161,7 @@ async def proxy_sync_request(
         request.method,
         upstream_url,
         headers=headers,
-        content=incoming_body() if has_body else None,
+        content=await read_body() if has_body else None,
     )
     try:
         upstream_response = await client.send(upstream_request, stream=True)
