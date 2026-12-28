@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import shutil
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar
@@ -13,8 +14,12 @@ from anki.collection import Collection
 from anki.sync import SyncAuth
 
 from .db import Database, MCPPrincipal
+from .media import field_text, prepare_media
 
 T = TypeVar("T")
+
+MEDIA_SYNC_TIMEOUT_SECONDS = 300
+MEDIA_SYNC_POLL_SECONDS = 0.05
 
 
 class AutomationConflict(RuntimeError):
@@ -142,6 +147,35 @@ class AutomationClient:
 
         return self._run(principal, "create_note", operation, mutate=True)
 
+    def upload_media(self, principal: MCPPrincipal, filename: str, data: bytes) -> dict[str, Any]:
+        desired_name, mime_type = prepare_media(filename, data)
+
+        def operation(collection: Collection) -> dict[str, Any]:
+            auth = SyncAuth(hkey=principal.host_key, endpoint=self.sync_endpoint)
+            # Pull first so name collisions are detected locally instead of overwriting a
+            # file another client already uploaded.
+            self._synchronize_media(collection, auth)
+            media_dir = Path(collection.media.dir())
+            existing = {path.name for path in media_dir.iterdir()}
+            # Anki renames the file if the name is taken by different content.
+            stored_name = collection.media.write_data(desired_name, data)
+            try:
+                self._synchronize_media(collection, auth)
+            except BaseException:
+                # Otherwise a later upload would publish the file this request reports as failed.
+                if stored_name not in existing:
+                    (media_dir / stored_name).unlink(missing_ok=True)
+                raise
+            return {
+                "filename": stored_name,
+                "fieldText": field_text(stored_name, mime_type),
+                "mimeType": mime_type,
+                "size": len(data),
+            }
+
+        # The collection itself is unchanged, so only the media needs a second sync.
+        return self._run(principal, "upload_media", operation, mutate=False, audit=True)
+
     def _run(
         self,
         principal: MCPPrincipal,
@@ -149,6 +183,7 @@ class AutomationClient:
         operation: Callable[[Collection], T],
         *,
         mutate: bool,
+        audit: bool = False,
     ) -> T:
         if not principal.host_key:
             raise AutomationUnavailable(
@@ -183,6 +218,7 @@ class AutomationClient:
                         auth,
                         allow_mutation_upload=empty_server_bootstrap,
                     )
+                if mutate or audit:
                     self.database.add_audit_log(
                         principal.sync_user_id,
                         f"access-token:{principal.token_id}",
@@ -258,6 +294,23 @@ class AutomationClient:
         raise AutomationConflict(
             "Anki requires a full-sync choice. Resolve it in the browser before retrying."
         )
+
+    @staticmethod
+    def _synchronize_media(collection: Collection, auth: SyncAuth) -> None:
+        """Run Anki's background media sync to completion."""
+        deadline = time.monotonic() + MEDIA_SYNC_TIMEOUT_SECONDS
+        try:
+            collection.sync_media(auth)
+            # media_sync_status() raises if the background sync failed.
+            while collection.media_sync_status().active:
+                if time.monotonic() >= deadline:
+                    collection.abort_media_sync()
+                    raise AutomationUnavailable(
+                        "Media sync is taking too long. Retry the request; downloads resume."
+                    )
+                time.sleep(MEDIA_SYNC_POLL_SECONDS)
+        except (anki_errors.NetworkError, anki_errors.SyncError) as error:
+            raise AutomationUnavailable(f"Media sync error: {error}") from error
 
     def _lock_for(self, sync_user_id: int) -> threading.Lock:
         with self._locks_guard:

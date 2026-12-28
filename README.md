@@ -30,8 +30,8 @@ plan and acceptance criteria.
 
 The current vertical slice includes owner onboarding, sync-account management,
 live credential reload, a streaming sync gateway, request/storage metrics,
-access-token management, REST endpoints, and the first four MCP tools:
-`list_decks`, `create_deck`, `search_notes`, and `create_note`.
+access-token management, REST endpoints, and the first five MCP tools:
+`list_decks`, `create_deck`, `search_notes`, `create_note`, and `upload_media`.
 
 ## Local development
 
@@ -76,6 +76,7 @@ Available endpoints:
 - `POST /api/v1/decks` with `{"name":"Languages"}`
 - `GET /api/v1/notes?query=deck:Languages&limit=50`
 - `POST /api/v1/notes` with a deck, fields, optional note type, and tags
+- `POST /api/v1/media` with a multipart `file` field
 - `GET /api/v1/openapi.json` for the machine-readable OpenAPI schema
 
 Loopback integration tests start a real official sync server and are opt-in:
@@ -83,6 +84,36 @@ Loopback integration tests start a real official sync server and are opt-in:
 ```bash
 RUN_NETWORK_TESTS=1 .venv/bin/pytest tests/test_sync_integration.py
 ```
+
+### Images, audio, and video
+
+Upload the file first, then put the returned `fieldText` in a note field:
+
+```bash
+curl http://localhost:8080/api/v1/media \
+  -H 'Authorization: Bearer ash_your_token' \
+  -F 'file=@cat.png'
+# {"filename":"cat.png","fieldText":"<img src=\"cat.png\">","mimeType":"image/png","size":48213}
+```
+
+Audio and video return a `[sound:word.mp3]` tag instead, which Anki uses for both.
+
+- Images: PNG, JPEG, GIF, WebP, AVIF, SVG, ICO
+- Audio: MP3, M4A, AAC, OGG, Opus, Speex, FLAC, WAV
+- Video: MP4, WebM, MKV, MOV, AVI, MPEG, OGV, 3GP, FLV
+
+Files are stored as they are, and not every Anki client plays every format.
+JPEG, PNG, MP3, and MP4 are the safest choices.
+
+Files can be up to 50 MB, or 10 MB through the MCP tool `upload_media`, which
+takes them as base64. The type is detected from the content, and the extension
+is corrected if it does not match. If a different file already uses the name,
+Anki stores the new one under another name, so always use the returned value.
+Uploading the same file twice is harmless.
+
+Files travel through Anki's media sync, so the automation client keeps its own
+copy of the account's media. The first upload for an account downloads all of
+its existing media and can take a while; it also uses that much extra storage.
 
 ## Security boundary
 

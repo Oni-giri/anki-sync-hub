@@ -1,25 +1,29 @@
 from __future__ import annotations
 
+import base64
+import binascii
 import contextvars
 from collections.abc import Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from typing import Annotated, Any
 
 import anyio
-from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi import Depends, FastAPI, HTTPException, Query, UploadFile, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import __version__
 from .automation import AutomationClient, AutomationConflict, AutomationUnavailable
 from .config import Settings
 from .db import Database, MCPPrincipal
+from .media import MAX_MEDIA_BYTES
 from .schemas import DeckCreate, NoteCreate
 from .security import hash_token
 
@@ -27,6 +31,12 @@ CURRENT_PRINCIPAL: contextvars.ContextVar[MCPPrincipal | None] = contextvars.Con
     "mcp_principal", default=None
 )
 BEARER_SCHEME = HTTPBearer(auto_error=False)
+# Leave room for multipart framing around the largest accepted file.
+MAX_UPLOAD_BODY_BYTES = MAX_MEDIA_BYTES + 64 * 1024
+# MCP requests are held in memory several times over, so larger files must use REST.
+MAX_MCP_MEDIA_BYTES = 10 * 1024 * 1024
+# Base64 adds a third; the rest covers the JSON-RPC envelope.
+MAX_MCP_BODY_BYTES = MAX_MCP_MEDIA_BYTES * 4 // 3 + 1024 * 1024
 
 
 class BearerTokenMiddleware:
@@ -62,6 +72,58 @@ class BearerTokenMiddleware:
             await self.app(scope, receive, send)
         finally:
             CURRENT_PRINCIPAL.reset(token)
+
+
+class UploadLimitMiddleware:
+    """Stop reading a media upload once it exceeds the limit."""
+
+    def __init__(self, app: ASGIApp, max_bytes: int):
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or not scope["path"].endswith("/media"):
+            await self.app(scope, receive, send)
+            return
+        received = 0
+
+        async def limited_receive() -> Message:
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_bytes:
+                    raise HTTPException(
+                        status_code=413,
+                        detail="The request body is too large.",
+                    )
+            return message
+
+        await self.app(scope, limited_receive, send)
+
+
+def _decode_base64_media(value: str) -> bytes:
+    if value.startswith("data:"):
+        value = value.partition(",")[2]
+    try:
+        data = base64.b64decode("".join(value.split()), validate=True)
+    except (binascii.Error, ValueError) as error:
+        raise ValueError("Media data must be valid base64.") from error
+    if len(data) > MAX_MCP_MEDIA_BYTES:
+        raise ValueError(
+            f"MCP uploads are limited to {MAX_MCP_MEDIA_BYTES // (1024 * 1024)} MB. "
+            "POST larger files to /api/v1/media."
+        )
+    return data
+
+
+@contextmanager
+def _reported_tool_errors():
+    """Show expected failures to the MCP client, which otherwise gets a generic message."""
+    try:
+        yield
+    except (AutomationConflict, AutomationUnavailable, PermissionError, ValueError) as error:
+        raise ToolError(str(error)) from error
 
 
 def _principal(scope: str) -> MCPPrincipal:
@@ -120,6 +182,7 @@ def _create_rest_api(automation: AutomationClient) -> FastAPI:
         redoc_url=None,
         openapi_url="/openapi.json",
     )
+    api.add_middleware(UploadLimitMiddleware, max_bytes=MAX_UPLOAD_BODY_BYTES)
 
     @api.get("/")
     async def api_index(principal: ReadPrincipal) -> dict[str, object]:
@@ -128,7 +191,13 @@ def _create_rest_api(automation: AutomationClient) -> FastAPI:
             "version": __version__,
             "syncUser": principal.username,
             "openapi": "/api/v1/openapi.json",
-            "endpoints": ["GET /decks", "POST /decks", "GET /notes", "POST /notes"],
+            "endpoints": [
+                "GET /decks",
+                "POST /decks",
+                "GET /notes",
+                "POST /notes",
+                "POST /media",
+            ],
         }
 
     @api.get("/decks")
@@ -164,6 +233,14 @@ def _create_rest_api(automation: AutomationClient) -> FastAPI:
             payload.fields,
             payload.note_type,
             payload.tags,
+        )
+
+    @api.post("/media", status_code=status.HTTP_201_CREATED)
+    async def upload_media(file: UploadFile, principal: WritePrincipal) -> dict[str, Any]:
+        """Store an image, audio, or video file and return the text that adds it to a note."""
+        data = await file.read()
+        return await _run_automation(
+            automation.upload_media, principal, file.filename or "media", data
         )
 
     return api
@@ -253,12 +330,35 @@ def create_mcp_app(settings: Settings | None = None) -> ASGIApp:
             automation.create_note, principal, deck, fields, note_type, tags
         )
 
+    @server.tool(
+        annotations=ToolAnnotations(
+            title="Upload Anki media",
+            readOnlyHint=False,
+            destructiveHint=False,
+            idempotentHint=True,
+            openWorldHint=False,
+        )
+    )
+    async def upload_media(filename: str, data_base64: str) -> dict[str, Any]:
+        """Store a base64-encoded image, audio, or video file of at most 10 MB.
+
+        Put the returned fieldText in a create_note field to show or play the file on a card.
+        The stored filename can differ from the requested one, so always use the returned value.
+        If you can make HTTP requests, POST the file to /api/v1/media with the same token
+        instead of encoding it here; that also allows files of up to 50 MB.
+        """
+        with _reported_tool_errors():
+            principal = _principal("write")
+            return await anyio.to_thread.run_sync(
+                automation.upload_media, principal, filename, _decode_base64_media(data_base64)
+            )
+
     mcp_app = server.streamable_http_app(
         streamable_http_path="/mcp",
         stateless_http=True,
         json_response=True,
         host="0.0.0.0",
-        max_request_body_size=1024 * 1024,
+        max_request_body_size=MAX_MCP_BODY_BYTES,
     )
 
     @asynccontextmanager

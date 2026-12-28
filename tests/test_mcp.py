@@ -53,7 +53,13 @@ def test_mcp_requires_token_and_lists_tools(tmp_path: Path) -> None:
 
     assert response.status_code == 200
     names = {tool["name"] for tool in response.json()["result"]["tools"]}
-    assert names == {"list_decks", "create_deck", "search_notes", "create_note"}
+    assert names == {
+        "list_decks",
+        "create_deck",
+        "search_notes",
+        "create_note",
+        "upload_media",
+    }
 
 
 def test_rest_api_uses_access_token_scopes(tmp_path: Path, monkeypatch) -> None:
@@ -142,7 +148,7 @@ def test_rest_api_uses_access_token_scopes(tmp_path: Path, monkeypatch) -> None:
     assert created_note.status_code == 201
     assert created_note.json() == {"noteId": 4, "cardCount": 1, "deck": "Languages"}
     assert openapi.status_code == 200
-    assert set(openapi.json()["paths"]) == {"/", "/decks", "/notes"}
+    assert set(openapi.json()["paths"]) == {"/", "/decks", "/notes", "/media"}
 
 
 def test_mcp_health_and_error_mapping(tmp_path: Path, monkeypatch) -> None:

@@ -153,6 +153,7 @@
             <code>POST /decks</code><span>Create or resolve a deck</span>
             <code>GET /notes</code><span>Search notes with an Anki query</span>
             <code>POST /notes</code><span>Add a note and its cards</span>
+            <code>POST /media</code><span>Upload an image, audio, or video file</span>
           </div>
           <pre class="config-block api-example"><code id="api-example"></code></pre>
           <p class="drawer-note">Send the same <code>Authorization: Bearer …</code> header with every request. Write endpoints require <strong>Allow writes</strong>.</p>
@@ -175,8 +176,9 @@
             <code>search_notes</code><span>Find notes with an Anki query</span>
             <code>create_deck</code><span>Create a new deck</span>
             <code>create_note</code><span>Add a note and card</span>
+            <code>upload_media</code><span>Store an image, audio, or video file</span>
           </div>
-          <p class="drawer-note">Creating decks or notes requires a token made with <strong>Allow writes</strong>. The agent must be able to reach this Umbrel address over your LAN or Tailscale.</p>
+          <p class="drawer-note">Creating decks or notes and uploading media requires a token made with <strong>Allow writes</strong>. The agent must be able to reach this Umbrel address over your LAN or Tailscale.</p>
         </section>
       </div>
     </dialog>

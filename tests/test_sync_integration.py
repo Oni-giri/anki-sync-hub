@@ -18,6 +18,8 @@ from anki_sync_hub.automation import AutomationClient
 from anki_sync_hub.db import Database, MCPPrincipal
 from anki_sync_hub.security import derive_sync_host_key, hash_sync_password
 
+PNG = b"\x89PNG\r\n\x1a\n"
+
 pytestmark = pytest.mark.skipif(
     os.environ.get("RUN_NETWORK_TESTS") != "1",
     reason="set RUN_NETWORK_TESTS=1 to permit local loopback servers",
@@ -157,6 +159,114 @@ def test_automation_client_bootstraps_from_empty_server(tmp_path: Path) -> None:
         )
         with pytest.raises(ValueError, match="Invalid search query"):
             automation.search_notes(principal, "deck:(")
+
+
+def _sync_media(collection: Collection, auth) -> None:
+    collection.sync_media(auth)
+    while collection.media_sync_status().active:
+        time.sleep(0.02)
+
+
+def test_uploaded_media_reaches_other_clients_without_overwriting(tmp_path: Path) -> None:
+    with _sync_server(tmp_path) as (port, password, password_hash):
+        endpoint = f"http://127.0.0.1:{port}/"
+        database = Database(tmp_path / "control" / "control.db")
+        database.migrate()
+        host_key = derive_sync_host_key("alice", password_hash)
+        user = database.create_sync_user("alice", password_hash, host_key)
+        principal = MCPPrincipal(1, user.id, user.username, host_key, frozenset({"read", "write"}))
+        automation = AutomationClient(tmp_path / "automation", endpoint, database)
+
+        phone = Collection(str(tmp_path / "phone.anki2"))
+        try:
+            auth = phone.sync_login("alice", password, endpoint)
+            existing = PNG + b"from the phone"
+            assert phone.media.write_data("cat & dog.png", existing) == "cat & dog.png"
+            _sync_media(phone, auth)
+
+            uploaded = PNG + b"from the api"
+            image = automation.upload_media(principal, "cat & dog.png", uploaded)
+            assert image["filename"] != "cat & dog.png"
+            assert automation.upload_media(principal, "cat & dog.png", uploaded) == image
+            sound = automation.upload_media(principal, "meow", b"ID3 meow")
+            assert sound["fieldText"] == "[sound:meow.mp3]"
+            automation.create_note(
+                principal, "Pets", {"Front": image["fieldText"], "Back": sound["fieldText"]}
+            )
+
+            _resolve_initial_sync(phone, auth)
+            phone.close()
+            phone = Collection(str(tmp_path / "phone.anki2"))
+            _sync_media(phone, auth)
+            media = Path(phone.media.dir())
+            assert (media / "cat & dog.png").read_bytes() == existing
+            assert (media / image["filename"]).read_bytes() == uploaded
+            assert (media / "meow.mp3").read_bytes() == b"ID3 meow"
+            # Anki resolves the note's references to the stored files.
+            check = phone.media.check()
+            assert list(check.missing) == []
+            assert list(check.unused) == ["cat & dog.png"]
+        finally:
+            phone.close()
+
+
+def test_failed_upload_is_not_published_later(tmp_path: Path, monkeypatch) -> None:
+    from anki_sync_hub.automation import AutomationUnavailable
+
+    with _sync_server(tmp_path) as (port, password, password_hash):
+        endpoint = f"http://127.0.0.1:{port}/"
+        database = Database(tmp_path / "control" / "control.db")
+        database.migrate()
+        host_key = derive_sync_host_key("alice", password_hash)
+        user = database.create_sync_user("alice", password_hash, host_key)
+        principal = MCPPrincipal(1, user.id, user.username, host_key, frozenset({"read", "write"}))
+        automation = AutomationClient(tmp_path / "automation", endpoint, database)
+        automation.upload_media(principal, "kept.png", PNG)
+
+        synchronize = AutomationClient._synchronize_media
+        calls = []
+
+        def fail_on_push(collection, auth):
+            calls.append(None)
+            if len(calls) % 2 == 0:
+                raise AutomationUnavailable("offline")
+            synchronize(collection, auth)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(AutomationClient, "_synchronize_media", staticmethod(fail_on_push))
+            for name, data in (("failed.png", PNG + b"failed"), ("kept.png", PNG)):
+                with pytest.raises(AutomationUnavailable):
+                    automation.upload_media(principal, name, data)
+        automation.upload_media(principal, "later.png", PNG + b"later")
+
+        phone = Collection(str(tmp_path / "phone.anki2"))
+        try:
+            _sync_media(phone, phone.sync_login("alice", password, endpoint))
+            stored = {path.name for path in Path(phone.media.dir()).iterdir()}
+            assert stored == {"kept.png", "later.png"}
+        finally:
+            phone.close()
+
+
+def test_media_sync_failures_are_reported(tmp_path: Path, monkeypatch) -> None:
+    from anki.sync import SyncAuth
+
+    from anki_sync_hub import automation as automation_module
+
+    with _sync_server(tmp_path) as (port, password, _password_hash):
+        endpoint = f"http://127.0.0.1:{port}/"
+        collection = Collection(str(tmp_path / "client.anki2"))
+        try:
+            auth = collection.sync_login("alice", password, endpoint)
+            with pytest.raises(automation_module.AutomationUnavailable, match="Media sync error"):
+                AutomationClient._synchronize_media(
+                    collection, SyncAuth(hkey="wrong", endpoint=endpoint)
+                )
+            monkeypatch.setattr(automation_module, "MEDIA_SYNC_TIMEOUT_SECONDS", -1)
+            with pytest.raises(automation_module.AutomationUnavailable, match="too long"):
+                AutomationClient._synchronize_media(collection, auth)
+        finally:
+            collection.close()
 
 
 def test_failed_initial_replica_sync_cleans_up_for_retry(tmp_path: Path) -> None:
