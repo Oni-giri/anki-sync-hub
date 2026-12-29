@@ -27,7 +27,7 @@ services:
       PROXY_AUTH_WHITELIST: "/api/v1,/api/v1/*,/sync,/sync/*,/msync,/msync/*,/mcp,/mcp/*"
 
   web:
-    image: ghcr.io/oni-giri/anki-sync-hub:0.1.12@sha256:fcd85811ac98761d4be86886b06bc5a39180d2f74e533daf190bc1a9cede3d41
+    image: ghcr.io/oni-giri/anki-sync-hub:0.1.13@sha256:f2c736453ced55a52fdb57b1d16ecd9be19589e5687a8b6a0fc036b37107981a
     user: "1000:1000"
     command: web
     restart: on-failure
@@ -56,7 +56,7 @@ services:
       start_period: 30s
 
   sync:
-    image: ghcr.io/oni-giri/anki-sync-hub:0.1.12@sha256:fcd85811ac98761d4be86886b06bc5a39180d2f74e533daf190bc1a9cede3d41
+    image: ghcr.io/oni-giri/anki-sync-hub:0.1.13@sha256:f2c736453ced55a52fdb57b1d16ecd9be19589e5687a8b6a0fc036b37107981a
     user: "1000:1000"
     command: sync-supervisor
     restart: on-failure
@@ -75,7 +75,7 @@ services:
       start_period: 30s
 
   mcp:
-    image: ghcr.io/oni-giri/anki-sync-hub:0.1.12@sha256:fcd85811ac98761d4be86886b06bc5a39180d2f74e533daf190bc1a9cede3d41
+    image: ghcr.io/oni-giri/anki-sync-hub:0.1.13@sha256:f2c736453ced55a52fdb57b1d16ecd9be19589e5687a8b6a0fc036b37107981a
     user: "1000:1000"
     command: mcp
     restart: on-failure
