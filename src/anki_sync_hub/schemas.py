@@ -1,8 +1,14 @@
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+MAX_BATCH_SIZE = 100
+MAX_ID = 2**63 - 1
+
+ObjectId = Annotated[int, Field(ge=1, le=MAX_ID)]
+ObjectIds = Annotated[list[ObjectId], Field(min_length=1, max_length=MAX_BATCH_SIZE)]
 
 
 def _require_non_blank(value: str, label: str, max_length: int) -> str:
@@ -99,3 +105,33 @@ class NoteCreate(BaseModel):
                 raise ValueError("Tags must contain at most 100 characters.")
             cleaned.append(stripped)
         return cleaned
+
+
+class DeckUpdate(BaseModel):
+    # Report misspelled changes instead of ignoring them.
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=250)
+
+
+class NoteUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    fields: dict[str, str] | None = Field(default=None, max_length=100)
+    tags: list[str] | None = Field(
+        default=None, max_length=100, description="Replaces all of the note's tags."
+    )
+
+
+class CardsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    card_ids: ObjectIds
+    deck: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=250,
+        description="Move the cards to this deck, which is created if needed.",
+    )
+    suspended: bool | None = None
+    flag: int | None = Field(default=None, ge=0, le=7, description="0 removes the flag.")

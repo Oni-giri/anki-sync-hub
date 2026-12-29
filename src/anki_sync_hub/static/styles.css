@@ -477,7 +477,7 @@ button.text-button {
   display: grid;
   grid-template-columns: minmax(160px, 1fr) minmax(180px, 1.4fr) auto;
   grid-template-areas:
-    "account name write"
+    "account name scopes"
     "actions actions actions";
   align-items: end;
   gap: 16px;
@@ -496,9 +496,15 @@ button.text-button {
   grid-area: name;
 }
 
+.token-scopes {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: scopes;
+  column-gap: 20px;
+}
+
 .check {
   display: flex;
-  grid-area: write;
   width: max-content;
   max-width: 100%;
   min-height: 48px;
@@ -834,7 +840,7 @@ hr {
     grid-template-columns: 1fr 1fr;
     grid-template-areas:
       "account name"
-      "write write"
+      "scopes scopes"
       "actions actions";
   }
 }
@@ -880,7 +886,7 @@ hr {
     grid-template-areas:
       "account"
       "name"
-      "write"
+      "scopes"
       "actions";
   }
 

@@ -30,8 +30,8 @@ plan and acceptance criteria.
 
 The current vertical slice includes owner onboarding, sync-account management,
 live credential reload, a streaming sync gateway, request/storage metrics,
-access-token management, REST endpoints, and the first five MCP tools:
-`list_decks`, `create_deck`, `search_notes`, `create_note`, and `upload_media`.
+access-token management, REST endpoints, and MCP tools
+to manage decks, notes, cards, and media.
 
 ## Local development
 
@@ -74,8 +74,15 @@ Available endpoints:
 
 - `GET /api/v1/decks`
 - `POST /api/v1/decks` with `{"name":"Languages"}`
-- `GET /api/v1/notes?query=deck:Languages&limit=50`
+- `PATCH /api/v1/decks/{id}` with `{"name":"Languages::French"}` to rename or move a deck
+- `DELETE /api/v1/decks/{id}?expected_cards=12`
+- `GET /api/v1/notes?query=deck:Languages&limit=50&offset=0`
 - `POST /api/v1/notes` with a deck, fields, optional note type, and tags
+- `PATCH /api/v1/notes/{id}` with the `fields` to change, `tags`, or both
+- `DELETE /api/v1/notes?id=1&id=2`
+- `GET /api/v1/cards?query=deck:Languages&limit=50&offset=0`
+- `PATCH /api/v1/cards` with `card_ids` and any of `deck`, `suspended`, and `flag`
+- `DELETE /api/v1/cards?id=1&id=2`
 - `POST /api/v1/media` with a multipart `file` field
 - `GET /api/v1/openapi.json` for the machine-readable OpenAPI schema
 
@@ -84,6 +91,40 @@ Loopback integration tests start a real official sync server and are opt-in:
 ```bash
 RUN_NETWORK_TESTS=1 .venv/bin/pytest tests/test_sync_integration.py
 ```
+
+### Editing and deleting
+
+Move three cards to another deck and suspend them in one request:
+
+```bash
+curl -X PATCH http://localhost:8080/api/v1/cards \
+  -H 'Authorization: Bearer ash_your_token' \
+  -H 'Content-Type: application/json' \
+  -d '{"card_ids":[1700000000001,1700000000002,1700000000003],"deck":"Archive","suspended":true}'
+```
+
+Requests for several notes or cards accept up to 100 IDs. If one of them does
+not exist, nothing is changed. A list of `tags` replaces all tags of the note.
+
+Sync your devices before changing or deleting existing cards. Anki keeps one
+version of a card when two clients changed it, usually the later one. For
+example, suspending a card through the API can replace the progress of a review
+that your phone has not synced yet, and deleting a deck also deletes a card that
+your phone has moved elsewhere but not synced. This is how Anki merges changes
+from any two clients. If a request fails with `409` or `503`, check the current
+data before you retry it.
+
+Deleting needs a token created with **Allow deletions**, which is off by
+default and works without **Allow writes**. Deletions sync to every device and the hub cannot undo them, so keep
+a backup from Anki.
+
+- Deleting a deck also deletes its subdecks and all their cards. Pass the
+  deck's `cardCount` from `GET /api/v1/decks` as `expected_cards`; if the
+  number no longer matches, nothing is deleted.
+- Deleting a note deletes all of its cards.
+- Deleting a card also deletes its note if no other card uses it. Otherwise,
+  editing the note later can create the card again, so suspend the card
+  instead to remove only one side of a note.
 
 ### Images, audio, and video
 
