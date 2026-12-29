@@ -294,6 +294,7 @@ mcpTokenForm.addEventListener("submit", async (event) => {
   const form = new FormData(tokenForm);
   const scopes = ["read"];
   if (form.get("write")) scopes.push("write");
+  if (form.get("destructive")) scopes.push("destructive");
   try {
     const result = await api("/api/mcp-tokens", {
       method: "POST",

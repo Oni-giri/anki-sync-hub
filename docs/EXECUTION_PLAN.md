@@ -10,8 +10,9 @@
   without container restarts, and MCP-originated note creation through the
   real sync protocol into a second client collection.
 - Completed: image, audio, and video upload over REST and MCP through Anki's media sync.
-- In progress: the remaining note/card/tag tools, idempotency controls,
-  destructive-operation confirmation, richer audit views, and device-level
+- Completed: deck renaming, note and tag editing, card moving, suspending, and
+  flagging, and scoped deletion of decks, notes, and cards over REST and MCP.
+- In progress: idempotency controls, richer audit views, and device-level
   Docker/Umbrel validation.
 
 ## Outcome
