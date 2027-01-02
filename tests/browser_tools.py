@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import time
+from contextlib import suppress
+
+from anki import errors as anki_errors
 
 
 def until(page, condition: str, seconds: float = 8) -> None:
@@ -13,12 +16,15 @@ def until(page, condition: str, seconds: float = 8) -> None:
         page.wait_for_timeout(50)
 
 
-def reviews(hub) -> list[list[int]]:
-    """What a second Anki client gets: the rating and the time of every answer, oldest first."""
-    from test_study_review import App
-
-    phone = hub.phones[0]
-    for service in hub.services:
-        App(hub, service).post("sync")
-    hub.sync(phone)
-    return phone.db.all("SELECT ease, time FROM revlog ORDER BY id")
+def synced(site, read):
+    """What another Anki client gets, once the app has nothing left to send."""
+    deadline = time.monotonic() + 15
+    while True:
+        answer = site.contexts[-1].request.get(f"{site.address}/api/study/accounts/1/sync")
+        # The sync server takes one client at a time.
+        if answer.ok and answer.json()["unsent"] == 0:
+            with suppress(anki_errors.SyncError):
+                site.hub.sync(site.hub.phones[0])
+                return read(site.hub.phones[0])
+        assert time.monotonic() < deadline, "The app's changes were not sent."
+        time.sleep(0.1)
