@@ -9,9 +9,11 @@ from __future__ import annotations
 from datetime import datetime
 
 from anki.collection import Collection
+from anki.decks import DeckId
 
 from .study import StudySession, graphs
-from .study_review import cards_waiting, deck_counts, sync_state
+from .study_cards import card_words
+from .study_review import cards_left, cards_waiting, deck_counts, in_scope, sync_state
 
 # A card that comes back in three weeks or later is known well.
 KNOWN_DAYS = 21
@@ -23,6 +25,11 @@ SECONDS_PER_CARD = 8
 def _days_ago(collection: Collection) -> str:
     """How many of Anki's days ago a row of `revlog` was written."""
     return f"(({int(collection.sched.day_cutoff)} - 1 - revlog.id / 1000) / 86400)"
+
+
+def _date(collection: Collection) -> str:
+    """Today, as Anki sees it: at 3:00 it is still yesterday."""
+    return datetime.fromtimestamp(collection.sched.day_cutoff - 86400).date().isoformat()
 
 
 def seconds_per_card(collection: Collection) -> float:
@@ -63,6 +70,48 @@ def known_well(collection: Collection) -> int:
     )
 
 
+def session_since(session: StudySession, since: int, deck_id: int | None) -> dict[str, object]:
+    """The answers since a time in milliseconds: the end of a review."""
+    collection = session.collection
+    rows = collection.db.all(
+        "SELECT revlog.cid, revlog.ease, revlog.time FROM revlog "
+        "JOIN cards ON cards.id = revlog.cid "
+        f"WHERE revlog.id >= ? AND revlog.ease > 0 AND {in_scope(session, deck_id)} "
+        "ORDER BY revlog.id",
+        since,
+    )
+    first: dict[int, int] = {}
+    for card_id, rating, _taken in rows:
+        first.setdefault(card_id, rating)
+    tree = collection.sched.deck_due_tree()
+    left = {node.deck_id: node for node in tree.children if cards_left(node)}
+    following = max(left.values(), key=cards_left, default=None)
+    counts = deck_counts(session, None, tree)
+    tomorrow = graphs(collection, "", 2).future_due.future_due.get(1, 0)
+    return {
+        "date": _date(collection),
+        # The first answer counts. A forgotten card comes back until it is known.
+        "cards": [
+            {"id": card_id, "rating": rating} | card_words(collection.get_card(card_id))
+            for card_id, rating in first.items()
+        ],
+        "minutes": max(1, round(sum(taken for *_row, taken in rows) / 60_000)) if rows else 0,
+        "left": counts["review"] + counts["learning"] + counts["new"],
+        "waiting": cards_waiting(session, None),
+        "deck": collection.decks.name(DeckId(deck_id)) if deck_id else None,
+        "next": None
+        if following is None
+        else {
+            "id": following.deck_id,
+            "name": following.name,
+            "cards": cards_left(following),
+            "minutes": minutes_for(collection, cards_left(following)),
+        },
+        "tomorrow": {"reviews": tomorrow, "minutes": minutes_for(collection, tomorrow)},
+        "streak": streak(collection),
+    } | sync_state(session)
+
+
 def today(session: StudySession) -> dict[str, object]:
     """Everything on the Today screen."""
     collection = session.collection
@@ -75,7 +124,7 @@ def today(session: StudySession) -> dict[str, object]:
     ahead = [left, *(due.get(day, 0) for day in range(1, MONTH_DAYS))]
     share = remembered(numbers.true_retention.month)
     return {
-        "date": datetime.fromtimestamp(collection.sched.day_cutoff - 86400).date().isoformat(),
+        "date": _date(collection),
         "counts": counts,
         "minutes": minutes_for(collection, left),
         "decks": [

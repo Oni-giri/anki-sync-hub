@@ -39,3 +39,21 @@ def test_screens_fit(site, hub, size: str, theme: str) -> None:
         if size != "desktop":
             assert page.evaluate(SMALL) == [], name
     assert site.errors == []
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize("size", ["desktop", "phone", "small"])
+def test_the_end_of_a_long_day_stays_readable(site, hub, size: str, theme: str) -> None:
+    hub.phone(prepare=study_samples.long_day)
+    page = site.page(size, theme)
+    page.goto(f"{site.address}/study/done?since=0")
+    expect(page.get_by_role("heading", name="You remembered 275 of 300 first time")).to_be_visible()
+    expect(page.get_by_text("And 21 more.")).to_be_visible()
+    plants = page.locator(".ak-plants")
+    assert plants.locator("> i").count() == 300
+    assert plants.bounding_box()["height"] < 500
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.evaluate(WIDE) == []
+    if size != "desktop":
+        assert page.evaluate(SMALL) == []
+    assert site.errors == []

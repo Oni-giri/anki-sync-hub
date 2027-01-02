@@ -143,6 +143,13 @@ def create_study_api(database: Database, study: StudyService) -> FastAPI:
         with study.open(account_id) as session:
             return study_review.undo(session, deck, payload.answer_id if payload else None)
 
+    @router.get("/accounts/{account_id}/session")
+    def session_since(
+        account_id: int, since: Annotated[int, Query(ge=0)], deck: DeckQuery = None
+    ) -> dict[str, object]:
+        with study.open(account_id) as session:
+            return study_stats.session_since(session, since, deck)
+
     @router.get("/accounts/{account_id}/sync")
     def sync_state(account_id: int) -> dict[str, object]:
         with study.open(account_id) as session:

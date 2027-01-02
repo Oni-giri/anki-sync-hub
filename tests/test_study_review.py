@@ -388,6 +388,42 @@ def test_an_answer_after_the_day_has_changed_is_accepted(hub: Hub, app) -> None:
         assert [ease for _card, ease, _taken in reviews(session.collection) if ease] == [3]
 
 
+def test_the_end_of_a_review_shows_what_happened(hub: Hub, app) -> None:
+    hub.phone(prepare=_decks(A=["a1", "a2", "a3"], B=["b"]))
+    study_app = app()
+    deck = hub.phones[0].decks.id_for_name("A")
+    study_app.answer(study_app.get("next", deck=hub.phones[0].decks.id_for_name("B")), 4)
+    turn = study_app.get("next", deck=deck)
+    since = turn["now"]
+    assert abs(since - time.time() * 1000) < 2000
+    forgotten = turn["card"]["id"]
+    # Forgotten first, then known: the first answer counts.
+    for rating in (1, 4, 2, 4, 4):
+        turn = study_app.answer(turn, rating, 30_000, deck=deck)
+    assert turn["state"] == "finished"
+
+    done = study_app.get("session", since=since, deck=deck)
+    assert [card["rating"] for card in done["cards"]] == [1, 4, 2]
+    assert done["cards"][0]["id"] == forgotten
+    assert (done["cards"][0]["front"], done["cards"][0]["back"]) == ("a1", "")
+    # Five answers of half a minute.
+    assert (done["deck"], done["left"], done["next"], done["minutes"]) == ("A", 0, None, 2)
+    assert done["streak"] == 1
+    whole_day = study_app.get("session", since=turn["dayStart"])
+    assert len(whole_day["cards"]) == 4
+    assert study_app.get("session", since=turn["now"] + 60_000)["cards"] == []
+
+
+def test_the_end_of_a_review_offers_the_next_deck(hub: Hub, app) -> None:
+    hub.phone(prepare=_decks(A=["a"], B=["b"], C=["c1", "c2"]))
+    study_app = app()
+    deck = hub.phones[0].decks.id_for_name("A")
+    turn = study_app.answer(study_app.get("next", deck=deck), 4, deck=deck)
+    done = study_app.get("session", since=turn["dayStart"], deck=deck)
+    assert done["left"] == 3
+    assert (done["next"]["name"], done["next"]["cards"]) == ("C", 2)
+
+
 # The replay after another client replaced the collection
 
 

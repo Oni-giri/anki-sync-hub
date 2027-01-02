@@ -30,6 +30,29 @@ const keepUnsaved = (answer) => {
   }
 };
 
+// When this review began, by the server's clock. A review of all decks is the whole day.
+const BEGAN = "study-began";
+function began(account, deck, turn) {
+  if (!deck) return turn.dayStart;
+  const mine = `${account} ${deck}`;
+  try {
+    const [whose, at] = (sessionStorage.getItem(BEGAN) ?? "").split("|");
+    if (whose === mine && Number(at) >= turn.dayStart) return Number(at);
+    sessionStorage.setItem(BEGAN, `${mine}|${turn.now}`);
+  } catch {
+    // Then the end shows the whole day of this deck.
+    return turn.dayStart;
+  }
+  return turn.now;
+}
+const forgetBegan = () => {
+  try {
+    sessionStorage.removeItem(BEGAN);
+  } catch {
+    // It was never kept.
+  }
+};
+
 const ROOTS = {
   0: ["M5 24.5h18"],
   1: ["M14 24v-7"],
@@ -90,6 +113,12 @@ export function Review({ hub, deck }) {
   const show = (next, { opened = false, text = "" } = {}) => {
     shownAt.current = performance.now();
     openedAt.current = opened ? shownAt.current : 0;
+    const since = began(api.id, deck, next);
+    if (next.state === "finished") {
+      forgetBegan();
+      go(`/study/done?since=${since}${deck ? `&deck=${deck}` : ""}`, { replace: true });
+      return;
+    }
     setTurn(next);
     setOpen(opened);
     setSending(null);
@@ -275,17 +304,15 @@ export function Review({ hub, deck }) {
   `;
 
   if (!card) {
-    const later = turn.state === "waiting";
     return html`
       <main class="ak-study" aria-label="Review">
         ${top}
         <div class="ak-over">
-          <${Empty} icon=${later ? "clock" : "check-check"} title=${later
-            ? `${many(turn.nextCards, "card")} ${turn.nextCards === 1 ? "comes" : "come"} back in ${waitFor(turn.nextAt)}`
-            : "Done for today"}
+          <${Empty} icon="clock"
+            title=${`${many(turn.nextCards, "card")} ${turn.nextCards === 1 ? "comes" : "come"} back in ${waitFor(turn.nextAt)}`}
             action=${html`<button type="button" class="om-btn om-primary" ref=${lost ? undefined : main}
               onClick=${() => go("/study")}>Back to today</button>`}>
-            <p>${later ? "You don’t have to wait here. They also come back by themselves." : "You have seen every card that was due."}</p>
+            <p>You don’t have to wait here. They also come back by themselves.</p>
           </${Empty}>
           ${lost}
         </div>

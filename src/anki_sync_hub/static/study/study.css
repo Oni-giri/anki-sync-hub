@@ -1375,6 +1375,13 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
   display: grid;
   grid-template-columns: repeat(28, minmax(0, 1fr));
 }
+/* A very long review. */
+.ak-plants[data-size="lots"] {
+  --z: 20px;
+  display: grid;
+  grid-template-columns: repeat(42, minmax(0, 1fr));
+  gap: 6px 0;
+}
 .ak-plants > i {
   --h: 100%;
   position: relative;
@@ -2072,6 +2079,11 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
   .ak-plants {
     --z: 24px;
     gap: 8px 0;
+  }
+  .ak-plants[data-size="lots"] {
+    --z: 17px;
+    grid-template-columns: repeat(18, minmax(0, 1fr));
+    gap: 5px 0;
   }
   .ak-plants[data-size="many"] {
     grid-template-columns: repeat(12, minmax(0, 1fr));

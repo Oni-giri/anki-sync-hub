@@ -9,7 +9,7 @@ from anki import lang
 from anki.collection import Collection
 
 from anki_sync_hub import study
-from anki_sync_hub.study_cards import card_face
+from anki_sync_hub.study_cards import card_face, card_words
 
 MEDIA = "/api/study/accounts/1/media/"
 OLD_STYLE = """.card {
@@ -270,3 +270,31 @@ def test_a_missing_media_folder_deletes_nothing_on_the_server(tmp_path: Path) ->
     session.open()
     session.close()
     assert not database.exists() or database.read_bytes() != b"what Anki knows about the files"
+
+
+@pytest.mark.parametrize(
+    ("front", "back", "words"),
+    [
+        ("<b>one</b><br>two", "three<div>four</div>", ("one two", "three four")),
+        ("a<script>alert(1)</script><style>b {}</style>", "[sound:x.mp3] &lt;b&gt;", ("a", "<b>")),
+        ("x" * 500, "", ("x" * 159 + "…", "")),
+        ('<img src="x.png">', "<table><tr><td>a</td><td>b</td></tr></table>", ("", "a b")),
+    ],
+)
+def test_lists_show_a_card_in_plain_words(collection, front, back, words) -> None:
+    note = collection.new_note(collection.models.by_name("Basic"))
+    note["Front"], note["Back"] = front, back
+    collection.add_note(note, 1)
+    found = card_words(note.cards()[0])
+    assert (found["front"], found["back"]) == words
+
+
+def test_words_of_a_cloze_card_have_its_answer(collection: Collection) -> None:
+    note = collection.new_note(collection.models.by_name("Cloze"))
+    note["Text"] = "{{c1::記憶}}に残る"
+    collection.add_note(note, 1)
+    assert card_words(note.cards()[0]) == {
+        "front": "[...]に残る",
+        "back": "記憶に残る",
+        "lang": "ja",
+    }
