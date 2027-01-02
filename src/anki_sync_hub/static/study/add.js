@@ -1,10 +1,9 @@
 // A new card, with a preview of how it will look.
 import { Refused } from "./api.js";
 import { Card } from "./card.js";
-import { LongAnswer } from "./edit.js";
+import { LongAnswer, Trouble } from "./edit.js";
 import { html, many, store, stored, useEffect, useLoad, useRef, useState } from "./lib.js";
-import { Icon, Waiting, useFocus } from "./parts.js";
-import { NoCards } from "./today.js";
+import { Icon, NoCards, Waiting, useFocus } from "./parts.js";
 
 const EMPTY = { front: "", back: "", example: "" };
 const PREVIEW_AFTER = 150;
@@ -206,7 +205,7 @@ function Form({ hub, options, asked }) {
           </button>
           <p aria-live="polite">${added ? `“${added.front}” added. ${today} today.` : `${many(today, "card")} added today`}</p>
           ${added && html`<button type="button" class="om-btn om-ghost" onClick=${undo}>Undo</button>`}
-          ${trouble && html`<p class="ak-trouble" data-tone="red" role="alert">${trouble}</p>`}
+          <${Trouble} text=${trouble} />
         </div>
       </form>
       <${Preview} hub=${hub} draft=${draft} both=${both} />

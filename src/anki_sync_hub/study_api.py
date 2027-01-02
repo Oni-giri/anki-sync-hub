@@ -17,6 +17,7 @@ from . import (
     study_decks,
     study_notes,
     study_review,
+    study_slipping,
     study_stats,
 )
 from .db import Database
@@ -28,6 +29,7 @@ from .schemas import (
     StudyNewPerDay,
     StudyNoteEdit,
     StudySeen,
+    StudySlipping,
     StudyTimezone,
     StudyUndo,
 )
@@ -129,7 +131,7 @@ def create_study_api(database: Database, study: StudyService) -> FastAPI:
     @router.get("/accounts/{account_id}/today")
     def today(account_id: int) -> dict[str, object]:
         with study.open(account_id, fresh=True) as session:
-            return study_stats.today(session)
+            return study_stats.today(session) | study_slipping.count(session, database)
 
     @router.get("/accounts/{account_id}/next")
     def next_card(account_id: int, deck: DeckQuery = None) -> dict[str, object]:
@@ -165,7 +167,8 @@ def create_study_api(database: Database, study: StudyService) -> FastAPI:
         account_id: int, since: Annotated[int, Query(ge=0)], deck: DeckQuery = None
     ) -> dict[str, object]:
         with study.open(account_id) as session:
-            return study_stats.session_since(session, since, deck)
+            done = study_stats.session_since(session, since, deck)
+            return done | study_slipping.count(session, database)
 
     @router.get("/accounts/{account_id}/sync")
     def sync_state(account_id: int) -> dict[str, object]:
@@ -215,7 +218,7 @@ def create_study_api(database: Database, study: StudyService) -> FastAPI:
     @router.get("/accounts/{account_id}/adding")
     def adding(account_id: int) -> dict[str, object]:
         with study.open(account_id) as session:
-            return study_adding.options(session)
+            return study_adding.options(session) | study_slipping.count(session, database)
 
     @router.get("/accounts/{account_id}/duplicate")
     def duplicate(
@@ -262,6 +265,22 @@ def create_study_api(database: Database, study: StudyService) -> FastAPI:
                 body = {"detail": str(error), "note": error.note}
                 return JSONResponse(body | study_review.sync_state(session), status_code=409)
             return {"note": edited} | study_review.sync_state(session)
+
+    @router.get("/accounts/{account_id}/slipping")
+    def slipping(account_id: int) -> dict[str, object]:
+        with study.open(account_id, fresh=True) as session:
+            return study_slipping.cards(session, database)
+
+    @router.post("/accounts/{account_id}/slipping/{card_id}")
+    def sort_out(account_id: int, card_id: int, payload: StudySlipping) -> dict[str, object]:
+        with study.open(account_id) as session:
+            return study_slipping.act(study, session, database, card_id, payload.action)
+
+    @router.get("/accounts/{account_id}/progress")
+    def progress(account_id: int) -> dict[str, object]:
+        with study.open(account_id, fresh=True) as session:
+            found = study_stats.progress(session)
+            return found | study_slipping.count(session, database)
 
     @router.get("/accounts/{account_id}/media/{name:path}")
     def media(account_id: int, name: str) -> FileResponse:

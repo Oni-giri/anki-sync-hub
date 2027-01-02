@@ -12,6 +12,8 @@ SCREENS = {
     "review": ("/study/review", "Show answer"),
     "decks": ("/study/decks", "1 card"),
     "add": ("/study/add", "Add a card"),
+    "slipping": ("/study/slipping", "Forgotten 7 times"),
+    "progress": ("/study/progress", "You know 78 cards well"),
 }
 
 # What is wider than the page, and what can't be hit with a finger.

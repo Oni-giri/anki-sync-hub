@@ -1,6 +1,7 @@
 // What is due today, and how it goes.
 import { dayName, go, html, many, number, percent, takesKeys, useEffect, useRef, waitFor } from "./lib.js";
-import { Empty, Icon, Mix, Waiting, left, useFocus } from "./parts.js";
+import { Icon, Mix, NoCards, Waiting, left, useFocus } from "./parts.js";
+import { SlippingNote } from "./slipping.js";
 
 const PLACES = { 0: "left today", 1: "tomorrow" };
 const review = (deck) => (deck ? `/study/review?deck=${deck}` : "/study/review");
@@ -73,21 +74,6 @@ function Decks({ decks }) {
         })}
       </ul>
     </section>
-  `;
-}
-
-export function NoCards() {
-  return html`
-    <main class="ak-page ak-alone">
-      <${Empty} icon="layers" title="No cards yet">
-        <p>Sync from Anki once, and they appear here.</p>
-        <ol>
-          <li>In Anki on your computer, open Preferences, then Syncing.</li>
-          <li>Enter the sync server’s address and your sync account. Both are on the <a class="om-link" href="/">hub’s page</a>.</li>
-          <li>Press Sync, and choose to upload.</li>
-        </ol>
-      </${Empty}>
-    </main>
   `;
 }
 
@@ -171,6 +157,7 @@ export function Today({ hub, load }) {
       <section class="ak-facts" aria-label="How it goes">
         ${facts.map(([value, label]) => html`<div key=${label}><b>${value}</b><span>${label}</span></div>`)}
       </section>
+      <${SlippingNote} count=${today.slipping} />
     </main>
   `;
 }

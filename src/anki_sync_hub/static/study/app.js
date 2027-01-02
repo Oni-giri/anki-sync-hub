@@ -8,7 +8,9 @@ import { Empty, Icon, Notice, Toast, Waiting } from "./parts.js";
 import { Add } from "./add.js";
 import { Decks } from "./decks.js";
 import { Done } from "./done.js";
+import { Progress } from "./progress.js";
 import { Review } from "./review.js";
+import { Slipping } from "./slipping.js";
 import { Today } from "./today.js";
 
 
@@ -17,6 +19,8 @@ const SCREENS = [
   { name: "Today", path: "/study", icon: "chart-no-axes-column" },
   { name: "Decks", path: "/study/decks", icon: "layers" },
   { name: "Add", path: "/study/add", icon: "plus" },
+  { name: "Slipping", path: "/study/slipping", icon: "pencil" },
+  { name: "Progress", path: "/study/progress", icon: "trending-up" },
 ];
 
 const city = (zone) => zone.split("/").at(-1).replaceAll("_", " ");
@@ -59,13 +63,14 @@ function SyncState({ sync }) {
   return html`<span class="ak-sync"><${Icon} name="check" size=${15} />Synced ${ago}</span>`;
 }
 
-function Tabs({ path, icons }) {
+function Tabs({ path, icons, slipping }) {
   const at = (screen) =>
     screen.path === "/study" ? path === "/study" || path.startsWith("/study/done") : path.startsWith(screen.path);
   return SCREENS.map(
     (screen) => html`
       <${Link} key=${screen.path} to=${screen.path} aria-current=${at(screen) ? "page" : undefined}>
         ${icons && html`<${Icon} name=${screen.icon} size=${20} />`}<span>${screen.name}</span>
+        ${screen.path === "/study/slipping" && slipping > 0 && html`<em aria-label=${`${slipping} to sort out`}>${slipping > 99 ? "99+" : slipping}</em>`}
       </${Link}>
     `,
   );
@@ -117,7 +122,12 @@ function Account({ accounts, account, onAccount }) {
   const [sync, setSync] = useState(null);
   const [message, setMessage] = useState(null);
   const say = useCallback((next) => setMessage({ ...next }), []);
-  const api = useMemo(() => accountApi(account.id, setSync), [account.id]);
+  // Most screens bring this number along.
+  const [slipping, setSlipping] = useState(0);
+  const api = useMemo(() => accountApi(account.id, (answer) => {
+    setSync(answer);
+    if ("slipping" in answer) setSlipping(answer.slipping);
+  }), [account.id]);
   const hub = { api, sync, say, account };
   const reviewing = path === "/study/review";
   const screen = SCREENS.findLast((known) => path === known.path || (known.path !== "/study" && path.startsWith(`${known.path}/`)));
@@ -135,6 +145,9 @@ function Account({ accounts, account, onAccount }) {
     const opened = path.match(/^\/study\/decks(?:\/(\d+))?$/);
     if (opened) return html`<${Decks} hub=${hub} load=${today} deck=${opened[1] ? Number(opened[1]) : null} />`;
     if (path === "/study/add") return html`<${Add} hub=${hub} deck=${deck} />`;
+    const fixing = path.match(/^\/study\/slipping(?:\/(\d+))?$/);
+    if (fixing) return html`<${Slipping} hub=${hub} card=${fixing[1] ? Number(fixing[1]) : null} />`;
+    if (path === "/study/progress") return html`<${Progress} hub=${hub} />`;
     if (path === "/study/done") {
       return html`<${Done} hub=${hub} since=${Number(address.searchParams.get("since")) || 0} deck=${deck} />`;
     }
@@ -153,7 +166,7 @@ function Account({ accounts, account, onAccount }) {
     <div class="ak-in">
       <header class="ak-top">
         <b class="ak-name">${NAME}</b>
-        <nav class="ak-nav" aria-label="Main"><${Tabs} path=${path} /></nav>
+        <nav class="ak-nav" aria-label="Main"><${Tabs} path=${path} slipping=${slipping} /></nav>
         <${SyncState} sync=${sync} />
         ${accounts.list.length > 1 && html`
           <select class="om-input ak-who" aria-label="Account" value=${account.id} onChange=${(event) => onAccount(Number(event.target.value))}>
@@ -166,7 +179,7 @@ function Account({ accounts, account, onAccount }) {
         <div class="ak-notices"><${Notices} hub=${hub} accounts=${accounts} /></div>
         ${screens()}
       </div>
-      ${SCREENS.length > 1 && html`<nav class="ak-tabs" aria-label="Main"><${Tabs} path=${path} icons /></nav>`}
+      ${SCREENS.length > 1 && html`<nav class="ak-tabs" aria-label="Main"><${Tabs} path=${path} slipping=${slipping} icons /></nav>`}
       ${toast}
     </div>
   `;

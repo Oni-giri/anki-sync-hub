@@ -1,5 +1,5 @@
 // Small parts that several screens use.
-import { html, useEffect, useRef, useState } from "./lib.js";
+import { html, useEffect, useLayoutEffect, useRef, useState } from "./lib.js";
 
 export function Icon({ name, size = 16 }) {
   return html`<span class="ak-icon" dangerouslySetInnerHTML=${{ __html: Omakase.icon(name, size) }} />`;
@@ -61,6 +61,21 @@ export function Empty({ icon, title, children, action }) {
   `;
 }
 
+export function NoCards() {
+  return html`
+    <main class="ak-page ak-alone">
+      <${Empty} icon="layers" title="No cards yet">
+        <p>Sync from Anki once, and they appear here.</p>
+        <ol>
+          <li>In Anki on your computer, open Preferences, then Syncing.</li>
+          <li>Enter the sync server’s address and your sync account. Both are on the <a class="om-link" href="/">hub’s page</a>.</li>
+          <li>Press Sync, and choose to upload.</li>
+        </ol>
+      </${Empty}>
+    </main>
+  `;
+}
+
 // What a screen shows until it has its data, or instead of it.
 export function Waiting({ load, children }) {
   if (load.error) {
@@ -110,4 +125,12 @@ export function useFocus(when) {
   const element = useRef(null);
   useEffect(() => element.current?.focus({ preventScroll: true }), [when]);
   return element;
+}
+
+// If the element with the focus has gone away, the keyboard would start again at the top.
+export function useKeepFocus(element, when) {
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (active === document.body || !active.getClientRects().length) element.current?.focus({ preventScroll: true });
+  }, [when]);
 }

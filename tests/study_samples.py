@@ -87,7 +87,9 @@ def prototype(phone: Collection) -> None:
             else:
                 wait = chance.randint(1, 29)
                 change = f"type=2, queue=2, due={today + wait}, ivl={wait + 10}"
-            lapses = 7 if name.startswith("Japanese") and number == 2 else 0
+            lapses = {("Japanese Core 2000", 2): 7, ("Human anatomy", 1): 5}.get((name, number), 0)
+            if lapses:
+                change += ", ivl=9"
             db.execute(
                 f"UPDATE cards SET {change}, factor=2500, reps=4, lapses=? WHERE id=?", lapses, card
             )
