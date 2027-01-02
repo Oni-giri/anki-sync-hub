@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from anki.collection import Collection
+from anki.collection import Collection, SearchNode
 from anki.decks import DeckId
 
 from .study import StudySession, graphs
@@ -59,9 +59,13 @@ def streak(collection: Collection) -> int:
 
 def remembered(retention) -> float | None:
     """The share of reviews that were not forgotten, or nothing if there were none."""
+    total = _reviews(retention)
+    return (retention.young_passed + retention.mature_passed) / total if total else None
+
+
+def _reviews(retention) -> int:
     passed = retention.young_passed + retention.mature_passed
-    total = passed + retention.young_failed + retention.mature_failed
-    return passed / total if total else None
+    return passed + retention.young_failed + retention.mature_failed
 
 
 def known_well(collection: Collection) -> int:
@@ -140,3 +144,59 @@ def today(session: StudySession) -> dict[str, object]:
         "streak": streak(collection),
         "knownWell": known_well(collection),
     } | sync_state(session)
+
+
+# Days until a card comes back. The third group is where a card starts to be known well.
+GROUPS = (1, 7, KNOWN_DAYS, 60, 180, 365)
+# With fewer reviews, one answer would move the number too much.
+ENOUGH_REVIEWS = 20
+
+
+def progress(session: StudySession) -> dict[str, object]:
+    """Everything on the Progress screen."""
+    collection = session.collection
+    joined = collection.db.scalar(
+        f"SELECT count(DISTINCT cid) FROM revlog WHERE ease > 0 AND ivl >= {KNOWN_DAYS} "
+        f"AND lastIvl < {KNOWN_DAYS} AND {_days_ago(collection)} < {MONTH_DAYS}"
+    )
+    starts = [0, *GROUPS[1:]]
+    ends = [*GROUPS[1:], "1e9"]
+    sums = ", ".join(
+        f"coalesce(sum(ivl >= {start} AND ivl < {end}), 0)"
+        for start, end in zip(starts, ends, strict=True)
+    )
+    lengths = collection.db.first(f"SELECT {sums} FROM cards WHERE type != 0 AND queue != -1")
+    decks = []
+    for node in collection.sched.deck_due_tree().children:
+        deck = collection.decks.get(DeckId(node.deck_id))
+        if deck["dyn"]:
+            continue
+        search = collection.build_search_string(SearchNode(deck=deck["name"]))
+        retention = graphs(collection, search, MONTH_DAYS + 1).true_retention.month
+        if _reviews(retention) >= ENOUGH_REVIEWS:
+            decks.append(
+                {
+                    "id": node.deck_id,
+                    "name": node.name,
+                    "remembered": remembered(retention),
+                    "target": _target(collection, deck),
+                }
+            )
+    return {
+        "knownWell": known_well(collection),
+        "joined": joined,
+        "lengths": lengths,
+        "remembered": remembered(graphs(collection, "", MONTH_DAYS + 1).true_retention.month),
+        "decks": decks,
+    } | sync_state(session)
+
+
+def _target(collection: Collection, deck: dict) -> float | None:
+    """The share of cards that FSRS aims for. Without FSRS there is none."""
+    if not collection.get_config("fsrs", False):
+        return None
+    own = deck.get("desiredRetention")
+    if own is not None:
+        # This one is a percentage.
+        return own / 100
+    return collection.decks.config_dict_for_deck_id(DeckId(deck["id"]))["desiredRetention"]

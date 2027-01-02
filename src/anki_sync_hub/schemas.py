@@ -183,6 +183,10 @@ class StudyAdd(StudyNewNote):
     deck_id: int = Field(gt=0)
 
 
+class StudySlipping(StudyModel):
+    action: Literal["set-aside", "bring-back", "leave", "undo-leave"]
+
+
 class StudySeen(StudyModel):
     """Losses that the app has shown to the user."""
 

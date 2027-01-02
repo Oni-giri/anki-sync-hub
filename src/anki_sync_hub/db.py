@@ -267,6 +267,31 @@ class Database:
             ).fetchall()
         return [(row["username"], row["password_hash"]) for row in rows]
 
+    def study_left_alone(self, user_id: int) -> dict[int, int]:
+        """Cards that stay off the list of slipping ones, with how often each was forgotten."""
+        with self.connect() as db:
+            return dict(
+                db.execute(
+                    "SELECT card_id, lapses FROM study_left_alone WHERE sync_user_id = ?",
+                    (user_id,),
+                ).fetchall()
+            )
+
+    def leave_study_card_alone(self, user_id: int, card_id: int, lapses: int) -> None:
+        with self.connect() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO study_left_alone(sync_user_id, card_id, lapses) "
+                "VALUES (?, ?, ?)",
+                (user_id, card_id, lapses),
+            )
+
+    def watch_study_card(self, user_id: int, card_id: int) -> None:
+        with self.connect() as db:
+            db.execute(
+                "DELETE FROM study_left_alone WHERE sync_user_id = ? AND card_id = ?",
+                (user_id, card_id),
+            )
+
     def study_host_key(self, user_id: int) -> str | None:
         """The sync credentials of an account, or None if it is missing or switched off."""
         with self.connect() as db:

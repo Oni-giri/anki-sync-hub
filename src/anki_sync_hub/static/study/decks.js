@@ -2,10 +2,9 @@
 import { Refused } from "./api.js";
 import { EditCard } from "./edit.js";
 import {
-  Link, go, html, many, number, useEffect, useLayoutEffect, useLoad, useRef, useState,
+  Link, go, html, many, number, useEffect, useLoad, useRef, useState,
 } from "./lib.js";
-import { Empty, Icon, Waiting, left, nameOf, useFocus } from "./parts.js";
-import { NoCards } from "./today.js";
+import { Empty, Icon, NoCards, Waiting, left, nameOf, useFocus, useKeepFocus } from "./parts.js";
 
 const PAGE = 50;
 const MOST_NEW = 9999;
@@ -34,14 +33,6 @@ function pace(fresh, value) {
   if (!value) return "No new cards for now. Reviews go on.";
   const days = Math.ceil(fresh / value);
   return `You will have started them all in ${days > 60 ? `about ${many(Math.round(days / 30.4), "month")}` : many(days, "day")}.`;
-}
-
-// If the element with the focus has gone away, the keyboard would start again at the top.
-function useKeepFocus(element, when) {
-  useLayoutEffect(() => {
-    const active = document.activeElement;
-    if (active === document.body || !active.getClientRects().length) element.current?.focus({ preventScroll: true });
-  }, [when]);
 }
 
 function NewPerDay({ hub, deck, onDeck }) {

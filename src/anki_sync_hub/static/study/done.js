@@ -1,6 +1,7 @@
 // The end of a review: a plant for every card, in the order in which they came.
 import { dayName, go, html, many, useLoad, waitFor } from "./lib.js";
 import { ANSWERS, Sprig, Waiting, nameOf, useFocus } from "./parts.js";
+import { SlippingNote } from "./slipping.js";
 
 const SHOWN = 4;
 
@@ -81,6 +82,7 @@ export function Done({ hub, since, deck }) {
           <button type="button" class="om-btn ak-big" onClick=${() => go("/study")}>Back to today</button>
         </section>
       </div>
+      <${SlippingNote} count=${done.slipping} />
     </main>
   `;
 }

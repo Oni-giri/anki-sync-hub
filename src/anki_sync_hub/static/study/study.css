@@ -629,6 +629,7 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
   color: var(--om-muted);
 }
 .ak-note {
+  text-decoration: none;
   font: inherit;
   letter-spacing: inherit;
   color: inherit;
@@ -1284,6 +1285,9 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
   align-items: center;
   font-size: 14px;
 }
+.ak-recall li > span {
+  overflow-wrap: anywhere;
+}
 .ak-recall li {
   grid-template-columns: 9.5rem minmax(0, 1fr) 2.6rem;
 }
@@ -1305,10 +1309,10 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
 .ak-recall li > i {
   background: var(--om-track);
 }
-.ak-recall li > i::after {
+.ak-recall li > i[data-target]::after {
   content: "";
   position: absolute;
-  inset: -4px auto -5px 90%;
+  inset: -4px auto -5px var(--target);
   inline-size: 2px;
   background: var(--om-text);
 }
@@ -1473,7 +1477,7 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
   flex: 1 0 100%;
   color: var(--om-tone-fg);
 }
-.ak .ak-edit-form textarea.om-input[rows="1"] {
+.ak :is(.ak-form, .ak-edit-form) textarea.om-input[rows="1"] {
   min-block-size: 48px;
 }
 /* End of the day */
@@ -2206,12 +2210,13 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
     justify-content: stretch;
     gap: 8px;
   }
-  .ak-fix .ak-list button:not(.om-btn) {
+  .ak-fix .ak-list a {
     grid-template-columns: minmax(0, 1fr) auto 16px;
     gap: 10px;
   }
   .ak-past > div {
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
     gap: 0;
   }
   .ak-fix .ak-deck {
