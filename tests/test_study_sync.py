@@ -228,6 +228,43 @@ def test_unused_account_is_empty_until_anki_uploads(hub: Hub) -> None:
         assert session.collection.card_count() == 2
 
 
+def test_failed_first_download_after_the_account_was_empty(hub: Hub, monkeypatch) -> None:
+    services = [hub.service(), StudyService(hub.path / "study-2", hub.endpoint, hub.database)]
+    hub.services.append(services[1])
+    for service in services:
+        with service.open(ALICE) as session:
+            assert session.server_is_empty
+    hub.phone(notes=2)
+    hub.stop_server()
+    full_sync = Collection.full_upload_or_download
+
+    def cut_off(self, **kwargs):
+        hub.stop_server()
+        return full_sync(self, **kwargs)
+
+    def pull() -> None:
+        hub.time += 60
+        with services[0].open(ALICE, fresh=True):
+            pass
+
+    def change() -> None:
+        services[1].change(ALICE, lambda collection: collection.decks.id("New"))
+
+    # The open but empty copy must not look like an account without cards.
+    for service, request in zip(services, (pull, change), strict=True):
+        hub.start_server()
+        with monkeypatch.context() as patch:
+            patch.setattr(Collection, "full_upload_or_download", cut_off)
+            with pytest.raises(StudyUnavailable):
+                request()
+        with pytest.raises(StudyUnavailable), service.open(ALICE):
+            pass
+    hub.start_server()
+    for service in services:
+        with service.open(ALICE) as session:
+            assert session.collection.card_count() == 2
+
+
 def test_a_server_that_lost_its_collection_gets_nothing(hub: Hub) -> None:
     hub.phone(notes=2)
     service = hub.service()

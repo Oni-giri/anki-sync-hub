@@ -230,7 +230,7 @@ class StudyService:
             # Another client may have added, emptied or replaced the collection since the last sync.
             # After a failure, opening has just tried.
             if not session.failed:
-                self._sync(session, host_key)
+                self._open_or_sync(session, host_key)
             if session.server_is_empty:
                 # Only a full upload could send it.
                 raise StudyConflict("This account has no cards yet. Sync from Anki first.")
@@ -285,17 +285,17 @@ class StudyService:
     # Syncing. Every method below needs the session's lock.
 
     def _open_or_sync(self, session: StudySession, host_key: str) -> None:
-        if session.collection is not None:
-            self._sync(session, host_key)
-            return
-        try:
-            session.path.parent.mkdir(parents=True, exist_ok=True)
-            session.open()
-        except (anki_errors.AnkiException, OSError) as error:
-            session.attempted = self._clock()
-            session.failed = True
-            raise StudyUnavailable("The study copy of this collection can't be opened.") from error
-        session.recover = False
+        if session.collection is None:
+            try:
+                session.path.parent.mkdir(parents=True, exist_ok=True)
+                session.open()
+            except (anki_errors.AnkiException, OSError) as error:
+                session.attempted = self._clock()
+                session.failed = True
+                raise StudyUnavailable(
+                    "The study copy of this collection can't be opened."
+                ) from error
+            session.recover = False
         if self._sync(session, host_key) == "failed" and session.never_synced():
             # Without a first download there is nothing to study, and the empty copy would look
             # like an account without cards.
