@@ -9,7 +9,7 @@ import re
 import time
 
 from anki.cards import Card
-from anki.consts import QUEUE_TYPE_LRN
+from anki.consts import QUEUE_TYPE_LRN, QUEUE_TYPE_PREVIEW
 from anki.decks import DeckId
 from anki.errors import NotFoundError
 from anki.scheduler.v3 import SchedulingStates
@@ -24,6 +24,9 @@ from .study import (
     scheduling_states,
 )
 from .study_cards import card_face
+
+# For requests that are sent again.
+KEPT_RESPONSES = 50
 
 # Anki writes "<10m" with an invisible character on each side of the number.
 _ISOLATES = str.maketrans("", "", "\u2068\u2069")
@@ -45,6 +48,10 @@ def _spoken(label: str) -> str:
     under, number, unit = match.groups()
     plural = "" if number == "1" or unit in {"s", "m"} else "s"
     return f"{'Under ' if under else ''}{number} {_UNITS[unit]}{plural}"
+
+
+# Cards that come back after some minutes. Their `due` is a time.
+_MINUTES = f"cards.queue IN ({QUEUE_TYPE_LRN}, {QUEUE_TYPE_PREVIEW})"
 
 
 def _deck_node(session: StudySession, deck_id: int | None):
@@ -69,7 +76,7 @@ def _still_due(session: StudySession) -> str:
     """A condition on `cards` that have to be seen again before the day ends."""
     sched = session.collection.sched
     return (
-        f"(cards.queue = {QUEUE_TYPE_LRN} AND cards.due < {int(sched.day_cutoff)} "
+        f"({_MINUTES} AND cards.due < {int(sched.day_cutoff)} "
         f"OR cards.queue IN (2, 3) AND cards.due <= {int(sched.today)})"
     )
 
@@ -95,7 +102,7 @@ def cards_waiting(session: StudySession, deck_id: int | None) -> dict[str, int] 
     """The learning cards that come back later today, and when the first one does."""
     cards, first = session.collection.db.first(
         "SELECT count(), min(due) FROM cards "
-        f"WHERE queue = {QUEUE_TYPE_LRN} AND due < ? AND {_scope(session, deck_id)}",
+        f"WHERE {_MINUTES} AND due < ? AND {_scope(session, deck_id)}",
         session.collection.sched.day_cutoff,
     )
     return {"cards": cards, "at": first} if cards else None
@@ -127,9 +134,23 @@ def next_card(session: StudySession, deck_id: int | None) -> dict[str, object]:
 
 def current_card(session: StudySession, deck_id: int | None) -> dict[str, object]:
     """Hand out the card that the user should be looking at."""
-    if session.handed is not None:
-        return _hand_out_again(session, deck_id, session.handed.card_id)
+    handed = session.handed
+    # Another client can have changed it, and another tab can have asked for another deck.
+    if handed is not None and session.collection.db.scalar(
+        f"SELECT 1 FROM cards WHERE id = ? AND mod = ? AND {_scope(session, deck_id)}",
+        handed.card_id,
+        handed.modified,
+    ):
+        return _hand_out_again(session, deck_id, handed.card_id)
     return next_card(session, deck_id)
+
+
+def _times_answered(session: StudySession, card: Card) -> int:
+    """Tell whether an answer is new. `reps` leaves out decks that don't reschedule."""
+    return card.reps + session.collection.db.scalar(
+        "SELECT count() FROM revlog WHERE cid = ? AND type = 3 AND factor = 0 AND ease > 0",
+        card.id,
+    )
 
 
 def answer(
@@ -143,9 +164,11 @@ def answer(
     taken: int,
 ) -> dict[str, object]:
     """Save an answer and hand out the next card."""
-    if answer_id in session.answer_ids:
+    if answer_id in session.responses:
         # The first response got lost on its way.
-        return next_card(session, deck_id)
+        return session.responses[answer_id] | sync_state(session)
+    # An unknown deck must be refused before anything changes.
+    _deck_node(session, deck_id)
     collection, handed = session.collection, session.handed
     try:
         card = collection.get_card(card_id)
@@ -155,7 +178,7 @@ def answer(
     # the app knows which one it has seen.
     if handed is not None and card_id == handed.card_id and reps is None:
         reps = handed.reps
-    fits = card is not None and card.queue >= 0 and card.reps == reps
+    fits = card is not None and card.queue >= 0 and _times_answered(session, card) == reps
     # The engine must not see an answer that it would refuse, because that clears the undo history.
     if not fits or (handed is not None and card_id != handed.card_id):
         if handed is not None and card_id == handed.card_id:
@@ -170,10 +193,13 @@ def answer(
         shown.current.CopyFrom(states.current)
         states = shown
     collection.sched.answer_card(build_answer(collection, card, states, rating, taken))
-    session.answer_ids.append(answer_id)
     session.steps.append(UndoStep(answer_id, card_id, rating))
     session.undone = None
-    return next_card(session, deck_id)
+    response = next_card(session, deck_id)
+    session.responses[answer_id] = response
+    if len(session.responses) > KEPT_RESPONSES:
+        session.responses.popitem(last=False)
+    return response
 
 
 def undo(session: StudySession, deck_id: int | None, answer_id: str | None) -> dict[str, object]:
@@ -182,8 +208,9 @@ def undo(session: StudySession, deck_id: int | None, answer_id: str | None) -> d
     `answer_id` says which one the user saw. Without it, a repeated request would take back two.
     """
     collection, steps = session.collection, session.steps
+    _deck_node(session, deck_id)
     if session.undone is not None and answer_id == session.undone.answer_id:
-        return _hand_out_again(session, deck_id, session.undone.card_id)
+        return current_card(session, deck_id)
     last = _last_answer(session)
     if last is None or answer_id not in (None, last.answer_id):
         raise StudyConflict("This answer can't be undone any more.")
@@ -201,9 +228,6 @@ def undo(session: StudySession, deck_id: int | None, answer_id: str | None) -> d
 
 
 def _last_answer(session: StudySession) -> UndoStep | None:
-    if not session.collection.undo_status().undo:
-        # The engine forgets everything after a sync, and when a new day starts.
-        session.steps.clear()
     return next((step for step in reversed(session.steps) if step.card_id), None)
 
 
@@ -216,14 +240,15 @@ def _hand_out(
     session: StudySession, deck_id: int | None, card: Card, states: SchedulingStates
 ) -> dict[str, object]:
     collection = session.collection
-    session.handed = HandedCard(card.id, card.reps, card.mod, states)
+    reps = _times_answered(session, card)
+    session.handed = HandedCard(card.id, reps, card.mod, states)
     return _shape(session, deck_id, "card") | {
         "card": {
             "id": card.id,
             "noteId": card.nid,
             "deckId": card.did,
             "deckName": collection.decks.name(card.did),
-            "reps": card.reps,
+            "reps": reps,
             "times": [_spoken(label) for label in collection.sched.describe_next_states(states)],
             **card_face(card, media_url(session.account_id)),
         }

@@ -12,6 +12,8 @@ import pytest
 from anki import errors as anki_errors
 from anki.cards import Card
 from anki.collection import Collection
+from anki.consts import QUEUE_TYPE_MANUALLY_BURIED, QUEUE_TYPE_SIBLING_BURIED
+from anki.decks import DeckId
 from fastapi.testclient import TestClient
 from study_hub import ALICE, Hub, answer, reviews
 from test_sync_integration import _replace_server_collection
@@ -559,6 +561,243 @@ def test_a_card_can_be_answered_after_its_collection_was_replaced(hub: Hub, app)
     study_app.post("sync")
     hub.sync(phone)
     assert [ease for _card, ease, _taken in reviews(phone)] == [3, 4]
+
+
+def _pull(hub: Hub, study_app) -> None:
+    hub.time += 60
+    with study_app.service.open(ALICE, fresh=True):
+        pass
+
+
+def _clock_before_four(monkeypatch, seconds: int) -> None:
+    """Use a time zone where the day ends in some seconds."""
+    now = time.gmtime()
+    ahead = now.tm_hour * 3600 + now.tm_min * 60 + now.tm_sec - (4 * 3600 - seconds)
+    ahead = (ahead + 43200) % 86400 - 43200
+    hours, rest = divmod(abs(ahead), 3600)
+    monkeypatch.setenv("TZ", f"XXX{'-+'[ahead >= 0]}{hours}:{rest // 60:02}:{rest % 60:02}")
+    time.tzset()
+    time.sleep(study.TIMEZONE_CACHE_SECONDS)
+
+
+def test_undo_after_the_day_has_changed(hub: Hub, app, monkeypatch) -> None:
+    def prepare(phone: Collection) -> None:
+        _decks(A=["a1", "a2"])(phone)
+        phone.crt -= 2 * 86400
+
+    hub.phone(prepare=prepare)
+    _clock_before_four(monkeypatch, 4)
+    study_app = app()
+    turn = study_app.answer(study_app.get("next"), 4)
+    assert turn["undo"]
+    with study_app.service.open(ALICE) as session:
+        time.sleep(session.collection.sched.day_cutoff - time.time() + 1)
+
+    # The engine would panic here, and then refuse everything until the service restarts.
+    study_app.post("undo", {"answerId": turn["undo"]["answerId"]}, status=409)
+    done = study_app.answer(turn, 4)
+    assert done["state"] == "finished"
+    assert study_app.post("undo")["card"]["id"] == turn["card"]["id"]
+
+
+def _filtered(phone: Collection, search: str, deck: int = 0) -> int:
+    """A filtered deck that doesn't reschedule its cards."""
+    filtered = phone.sched.get_or_create_filtered_deck(DeckId(deck))
+    filtered.name = "Filtered"
+    filtered.config.reschedule = False
+    filtered.config.preview_again_secs = 60
+    del filtered.config.search_terms[1:]
+    filtered.config.search_terms[0].search = search
+    filtered.config.search_terms[0].limit = 10
+    return phone.sched.add_or_update_filtered_deck(filtered).id
+
+
+def test_a_deck_that_does_not_reschedule(hub: Hub, app) -> None:
+    def prepare(phone: Collection) -> None:
+        _decks(A=["a1", "a2"])(phone)
+        _filtered(phone, "deck:A")
+        phone.set_config("collapseTime", 0)
+
+    deck = hub.phone(prepare=prepare).decks.id_for_name("Filtered")
+    study_app = app()
+    first = study_app.get("next", deck=deck)
+    again = study_app.request(first, 1)
+    second = study_app.post("answers", again, deck=deck)
+    assert second["counts"]["done"] == 0
+    good = study_app.request(second, 3)
+    turn = study_app.post("answers", good, deck=deck)
+    assert (turn["state"], turn["nextCards"]) == ("waiting", 1)
+    assert 50 < turn["nextAt"] - time.time() < 90
+
+    # Such an answer doesn't count in the card, and must still not be taken twice.
+    study_app.service.stop()
+    study_app = app()
+    study_app.post("answers", good, status=409, deck=deck)
+    study_app.post("answers", again, status=409, deck=deck)
+    with study_app.service.open(ALICE) as session:
+        assert len(reviews(session.collection)) == 2
+        assert session.collection.get_card(good["cardId"]).reps == 0
+
+
+def test_a_late_repeat_does_not_disturb_another_deck(hub: Hub, app) -> None:
+    phone = hub.phone(prepare=_decks(A=["a1", "a2"], B=["b1", "b2"]))
+    a, b = phone.decks.id_for_name("A"), phone.decks.id_for_name("B")
+    study_app = app()
+    request = study_app.request(study_app.get("next", deck=a), 4)
+    second = study_app.post("answers", request, deck=a)
+    other = study_app.get("next", deck=b)
+    assert study_app.post("answers", request, deck=a) == second
+    study_app.answer(other, 4, deck=b)
+
+
+def test_an_unknown_deck_changes_nothing(hub: Hub, app) -> None:
+    hub.phone(notes=2)
+    study_app = app()
+    turn = study_app.get("next")
+    study_app.post("answers", study_app.request(turn, 3), status=404, deck=999)
+    with study_app.service.open(ALICE) as session:
+        assert reviews(session.collection) == []
+    study_app.answer(turn, 3)
+    study_app.post("undo", status=404, deck=999)
+    with study_app.service.open(ALICE) as session:
+        assert len(reviews(session.collection)) == 1
+
+
+def test_a_refused_answer_gets_a_card_that_can_be_studied(hub: Hub, app) -> None:
+    phone = hub.phone(prepare=_decks(A=["a1", "a2"], B=["b1", "b2", "b3"]))
+    a, b = phone.decks.id_for_name("A"), phone.decks.id_for_name("B")
+    study_app = app()
+    tab = study_app.get("next", deck=a)
+    handed = study_app.get("next", deck=b)
+    # Another tab asked for a card of another deck.
+    refused = study_app.post("answers", study_app.request(tab, 3), status=409, deck=a)
+    assert refused["card"] == tab["card"]
+
+    for change in (
+        lambda card: phone.sched.suspend_cards([card["id"]]),
+        lambda card: phone.remove_notes([card["noteId"]]),
+    ):
+        handed = study_app.get("next", deck=b)
+        time.sleep(1.1)
+        change(handed["card"])
+        hub.sync(phone)
+        _pull(hub, study_app)
+        refused = study_app.post("answers", study_app.request(tab, 3), status=409, deck=b)
+        assert refused["card"]["id"] != handed["card"]["id"]
+
+
+def test_a_repeated_undo_after_the_card_is_gone(hub: Hub, app) -> None:
+    phone = hub.phone(notes=3)
+    study_app = app()
+    turn = study_app.answer(study_app.get("next"), 4)
+    request = {"answerId": turn["undo"]["answerId"]}
+    undone = study_app.post("undo", request)
+    phone.remove_notes([undone["card"]["noteId"]])
+    hub.sync(phone)
+    _pull(hub, study_app)
+    assert study_app.post("undo", request)["card"]["id"] != undone["card"]["id"]
+
+
+def test_choosing_decks_pushes_an_answer_out_of_the_undo_history(hub: Hub, app) -> None:
+    phone = hub.phone(prepare=_decks(A=["a1", "a2"], B=["b1", "b2"]))
+    a, b = phone.decks.id_for_name("A"), phone.decks.id_for_name("B")
+    study_app = app()
+    turn = study_app.answer(study_app.get("next", deck=a), 4, deck=a)
+    for _ in range(14):
+        study_app.get("next", deck=b)
+        turn = study_app.get("next", deck=a)
+    assert turn["undo"]
+    study_app.get("next", deck=b)
+    assert study_app.get("next", deck=a)["undo"] is None
+
+
+def test_undo_is_not_offered_after_a_sync(hub: Hub, app) -> None:
+    phone = hub.phone(prepare=_decks(A=["a1", "a2"], B=["b1", "b2"]))
+    a, b = phone.decks.id_for_name("A"), phone.decks.id_for_name("B")
+    study_app = app()
+    study_app.answer(study_app.get("next", deck=a), 4, deck=a)
+    study_app.post("sync")
+    # The chosen deck can be undone again, and the answer can't.
+    assert study_app.get("next", deck=b)["undo"] is None
+
+
+@pytest.mark.parametrize("path", ["sync", "seen"])
+def test_one_request_tries_a_broken_server_once(hub: Hub, app, monkeypatch, path: str) -> None:
+    hub.phone(notes=2)
+    study_app = app()
+    study_app.answer(study_app.get("next"), 3)
+    hub.stop_server()
+    tries = []
+    sync_collection = Collection.sync_collection
+
+    def counted(self, *args, **options):
+        tries.append(1)
+        return sync_collection(self, *args, **options)
+
+    monkeypatch.setattr(Collection, "sync_collection", counted)
+    study_app.post("sync")
+    tries.clear()
+    assert study_app.post(path, {})["syncFailed"] is True
+    assert len(tries) == 1
+
+
+def test_replaying_respects_what_another_client_did_to_a_card(hub: Hub, app) -> None:
+    def prepare(phone: Collection) -> None:
+        _decks(A=["a", "b", "c", "d", "e"])(phone)
+        phone.sched.set_due_date(phone.find_cards(""), "0")
+
+    phone = hub.phone(prepare=prepare)
+    study_app = app()
+    turn, cards = study_app.get("next"), []
+    while turn["state"] == "card":
+        cards.append(turn["card"]["id"])
+        turn = study_app.answer(turn, 4)
+    by_hand, with_sibling, forgotten, moved, rescheduled = cards
+    phone.sched.bury_cards([by_hand], manual=True)
+    phone.sched.bury_cards([with_sibling], manual=False)
+    phone.sched.schedule_cards_as_new([forgotten])
+    phone.sched.set_due_date([moved], "10")
+    # New FSRS settings add such a row to every card.
+    row = (phone.db.scalar("SELECT max(id) FROM revlog") + 1, rescheduled)
+    phone.db.execute("INSERT INTO revlog VALUES (?, ?, -1, 0, 1, 1, 0, 0, 5)", *row)
+    _replace(hub, phone)
+
+    state = study_app.post("sync")
+    assert (state["unsent"], state["skippedAnswers"]) == (0, 2)
+    hub.sync(phone)
+    answered = [phone.get_card(card).reps for card in cards]
+    assert answered == [1, 1, 0, 0, 1]
+    assert phone.get_card(by_hand).queue == QUEUE_TYPE_MANUALLY_BURIED
+    assert phone.get_card(with_sibling).queue == QUEUE_TYPE_SIBLING_BURIED
+
+
+def test_replaying_answers_of_a_deck_that_does_not_reschedule(hub: Hub, app) -> None:
+    def prepare(phone: Collection) -> None:
+        _decks(A=["a", "b", "c"])(phone)
+        cards = phone.find_cards("")
+        _filtered(phone, f"cid:{cards[1]},{cards[2]}")
+
+    phone = hub.phone(prepare=prepare)
+    deck = phone.decks.id_for_name("Filtered")
+    study_app = app()
+    counted = study_app.get("next", deck=phone.decks.id_for_name("A"))["card"]["id"]
+    study_app.answer(study_app.get("next"), 4)
+    seen = []
+    for _ in range(2):
+        turn = study_app.get("next", deck=deck)
+        seen.append(turn["card"]["id"])
+        study_app.answer(turn, 1, deck=deck)
+    # The first card comes into the filtered deck, and the last one leaves it.
+    _filtered(phone, f"cid:{counted},{seen[0]}", deck)
+    _replace(hub, phone)
+
+    state = study_app.post("sync")
+    assert (state["unsent"], state["skippedAnswers"]) == (0, 1)
+    hub.sync(phone)
+    # The answer that counts is kept, so its card had to leave.
+    assert (phone.get_card(counted).odid, phone.get_card(counted).reps) == (0, 1)
+    assert (phone.get_card(seen[0]).did, phone.get_card(seen[0]).reps) == (deck, 0)
+    assert (phone.get_card(seen[1]).queue, phone.get_card(seen[1]).reps) == (0, 0)
 
 
 def test_the_engine_still_has_the_private_methods(hub: Hub) -> None:
