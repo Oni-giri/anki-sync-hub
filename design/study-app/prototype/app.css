@@ -1,0 +1,182 @@
+/* The study app in Grove, on Omakase 1.0. Drawn with Omakase tokens only; every other part comes from omakase.css. */
+body { margin: 0 }
+.om-app.ak { display: block; block-size: auto; min-block-size: 100%; background: var(--om-bg) }
+.study-top { display: flex; align-items: center; gap: 12px; font-size: 14px; letter-spacing: -.015em; white-space: nowrap }
+.study-top b { font-weight: 550 } .study-top > .om-btn:first-child { margin-inline-start: -9px }
+.stack { position: relative; display: grid; margin-block-end: 18px }
+.stack::before, .stack::after { content: ''; position: absolute; inset: auto 18px -9px; block-size: 60px; border-radius: var(--om-radius-xl); background: var(--om-surface); box-shadow: 0 0 0 1px var(--om-edge) }
+.stack::after { inset: auto 36px -18px; z-index: -1; opacity: .7 }
+.stack { isolation: isolate }
+.stack::before { z-index: 0 }
+.card { position: relative; z-index: 1; display: grid; justify-items: center; align-content: center; gap: 14px; text-align: center; border-radius: var(--om-radius-xl); box-shadow: var(--om-shadow-md) }
+.card > div { font: 500 104px/1.15 'Noto Sans JP', 'Hiragino Sans', sans-serif; letter-spacing: 0 }
+.card h2 { font-size: 32px } .card p { font-size: 16px } .card .eg { margin-block-start: 10px; color: var(--om-text) }
+[lang='ja'] { font-family: 'Noto Sans JP', 'Hiragino Sans', sans-serif; letter-spacing: 0 }
+.ans { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px }
+.ans button { position: relative; cursor: pointer; font: inherit; letter-spacing: -.015em; color: var(--om-tone-fg); background-color: var(--om-tone-bg); border: 1px solid color-mix(in srgb, var(--om-tone) 34%, var(--om-surface)); box-shadow: var(--om-shadow-sm) }
+.ans button { -webkit-tap-highlight-color: transparent; transition: background-color 180ms var(--om-ease), border-color 180ms var(--om-ease), opacity 220ms var(--om-ease), box-shadow 120ms, translate 120ms }
+.ans button { inline-size: 100%; block-size: 104px; display: grid; justify-items: center; align-content: center; gap: 1px; padding: 6px; border-radius: calc(var(--om-radius-md) + 4px) }
+.ak .mark { inline-size: 36px; block-size: 36px; stroke-width: 1.9; color: var(--om-tone); margin-block-end: 3px }
+.ans b { font-size: 16px; font-weight: 600; line-height: 1.25 } .ans button > span { font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums }
+.ans small { position: absolute; inset: 7px 10px auto auto; font-size: 11px }
+@media (hover: hover) { .ans button:not([tabindex]):hover { background-color: color-mix(in srgb, var(--om-tone) 9%, var(--om-tone-bg)); border-color: color-mix(in srgb, var(--om-tone) 60%, var(--om-surface)) } }
+.ans button[data-state='hover'] { background-color: color-mix(in srgb, var(--om-tone) 9%, var(--om-tone-bg)); border-color: color-mix(in srgb, var(--om-tone) 60%, var(--om-surface)) }
+.ans button:active, .ak :is(.ans, .two) button:is([data-state='picked']):not(.small) { translate: 0 1px; box-shadow: none; border-color: var(--om-tone) }
+.ak :is(.ans, .rail, .two) button[data-state='away'] { opacity: .45 }
+.ak.ak .ans button { border-radius: 24px }
+.reply { min-block-size: 106px; display: grid }
+.reply > * { animation: ans-in 220ms var(--om-ease) }
+.show { display: grid; align-content: start; gap: 12px; justify-items: center }
+.show .om-btn { inline-size: 100%; min-block-size: 58px; font-size: 16px; gap: 10px } .show p { font-size: 14px; min-block-size: 21px }
+.card > div { transition: translate 320ms var(--om-ease) } .card[data-open='false'] > div { translate: 0 88px }
+.card > section { display: grid; justify-items: center; gap: 14px; transition: opacity 240ms var(--om-ease), visibility 240ms } .card[data-open='false'] > section { opacity: 0; visibility: hidden; transition-duration: 0s } .study-top > span { min-inline-size: 3.2em; text-align: end; font-variant-numeric: tabular-nums } .study-top > .om-btn:last-child { min-inline-size: 5.6em }
+@keyframes ans-in { from { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .reply > * { animation: none } .card > div, .card > section, .ans button { transition: none } }
+/* The app. */
+.om-app.ak { container: ak / inline-size; display: block; block-size: 100vh; block-size: 100dvh; min-block-size: 0; overflow: hidden; background: var(--om-bg); color: var(--om-text); letter-spacing: -.015em; --card-font: 104px }
+.ak-in { position: relative; block-size: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); outline: 0 }
+.ak-in[data-screen='study'] { grid-template-rows: minmax(0, 1fr) }
+.ak :where(h1, h2, h3, p, ul) { margin: 0; padding: 0 } .ak ul { list-style: none }
+.ak h1 { font-size: 48px; font-weight: 500; letter-spacing: -.05em; line-height: 1.06; text-wrap: balance }
+.ak h2 { font-size: 17px; font-weight: 600; letter-spacing: -.025em; line-height: 1.3 } .ak h3 { font-size: 15px; font-weight: 600 }
+.ak b { font-weight: 600 } .ak strong { font-weight: 600; font-variant-numeric: tabular-nums }
+.ak button:disabled { cursor: default }
+/* Top bar on wide screens, tabs at the bottom on a phone. */
+.ak-top { display: flex; align-items: center; gap: 8px; block-size: 64px; padding-inline: 32px 24px }
+.ak-name { font-size: 22px; letter-spacing: -.06em; margin-inline-end: 24px }
+.ak-nav { display: flex; gap: 2px; margin-inline-end: auto }
+.ak-nav button { font: inherit; font-size: 15px; font-weight: 500; letter-spacing: -.015em; color: var(--om-muted); background: none; border: 0; border-radius: 99px; min-block-size: 36px; padding: 0 14px; cursor: pointer; transition: background-color 160ms var(--om-ease), color 160ms var(--om-ease) }
+.ak-nav button:hover { background: var(--om-hover); color: var(--om-text) } .ak-nav button[aria-current] { background: var(--om-selected); color: var(--om-text) }
+.ak-sync { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--om-subtle); margin-inline-end: 6px }
+.ak-tabs { display: none }
+.ak-page { inline-size: 100%; max-inline-size: 1144px; margin-inline: auto; padding: 24px 32px 32px; box-sizing: border-box; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain }
+.ak-box { background: var(--om-surface); border-radius: var(--om-radius-xl); box-shadow: 0 0 0 1px var(--om-line); padding: 22px 24px; min-inline-size: 0; box-sizing: border-box }
+.ak-box > p { font-size: 14px; color: var(--om-muted); margin-block-start: 3px }
+.ak-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px }
+.ak-head p { font-size: 15px; color: var(--om-muted) } .ak-head h1 { margin-block: 6px 8px } .ak-head .ak-lead { font-size: 17px }
+.ak .ak-big { flex: none; min-block-size: 52px; padding-inline: 22px; font-size: 16px; gap: 10px; border-radius: 14px }
+/* What is left today. Lime to review, orange learning, deep green new, dark for what is done. */
+.ak-mix { display: flex; gap: 3px; block-size: 10px; inline-size: 100% } .ak-mix > i { flex: 1 1 0; min-inline-size: 5px; border-radius: 99px; background: var(--om-tone); transition: flex-grow 420ms var(--om-ease) }
+.ak-mix > i[data-done] { background: var(--om-text) } .ak-mix-l { block-size: 16px }
+.ak-key { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 15px; color: var(--om-muted); margin-block-start: 12px }
+.ak-key li { display: flex; align-items: center; gap: 7px } .ak-key b { color: var(--om-text); font-variant-numeric: tabular-nums } .ak-key li > i:not(.sprig) { inline-size: 9px; block-size: 9px; border-radius: 50%; background: var(--om-tone) } .ak-key li > i[data-done] { background: var(--om-text) }
+/* Today */
+.ak-today { display: grid; grid-template: 'head head' auto 'plan plan' auto 'decks ahead' auto 'decks facts' auto 'decks note' 1fr / minmax(0, 1.18fr) minmax(0, 1fr); gap: 16px; align-content: start }
+.ak-today > .ak-head { grid-area: head } .ak-plan { grid-area: plan; margin-block: 10px 18px } .ak-decks { grid-area: decks; align-self: start } .ak-ahead { grid-area: ahead } .ak-facts { grid-area: facts } .ak-note { grid-area: note; align-self: start }
+.ak-decks { padding-block-end: 8px } .ak-decks ul { margin-block-start: 8px }
+.ak-decks li + li { border-block-start: 1px solid var(--om-line) }
+.ak-decks button { font: inherit; color: inherit; letter-spacing: inherit; text-align: start; background: none; border: 0; inline-size: calc(100% + 24px); margin-inline: -12px; padding: 0 12px; min-block-size: 74px; border-radius: 12px; display: grid; grid-template-columns: 11rem minmax(0, 1fr) 2.8rem 16px; align-items: center; gap: 16px; cursor: pointer; transition: background-color 160ms var(--om-ease) }
+.ak-decks button:not(:disabled):hover { background: var(--om-hover) } .ak-decks b { display: block; font-size: 15.5px } .ak-decks small { font-size: 13px; color: var(--om-subtle) } .ak-decks strong { font-size: 18px; text-align: end }
+.ak-decks svg, .ak-list svg, .ak-note svg { color: var(--om-subtle) } .ak-decks button:disabled strong { font-size: 14px; color: var(--om-done-fg) } .ak-decks button:disabled > svg { visibility: hidden }
+.ak-len { inline-size: var(--w) ; transition: inline-size 420ms var(--om-ease) }
+.ak-days { display: flex; gap: 12px; margin-block-start: 16px }
+.ak-week { display: flex; gap: 3px; align-items: flex-end; block-size: 132px } .ak-days > div { flex: 7 1 18px; min-inline-size: 0 } .ak-days > div:last-child { flex: 2 1 3px } .ak-days > div:last-child small { display: flex; justify-content: flex-end }
+.ak-week > i { position: relative; flex: 1; block-size: 100% } .ak-week > i::before { content: ''; position: absolute; inset: auto 0 0; block-size: var(--h); min-block-size: 6px; border-radius: 5px; background: color-mix(in srgb, var(--om-active) 36%, var(--om-surface)); transition: background-color 160ms var(--om-ease), block-size 420ms var(--om-ease) }
+.ak-week > i[data-now]::before, .ak-week > i:hover::before { background: var(--om-active) }
+.ak-days small { display: block; font-size: 12px; color: var(--om-subtle); margin-block-start: 8px; white-space: nowrap }
+.ak-tip { position: absolute; z-index: 5; inset: auto auto calc(var(--h, 100%) + 8px) 50%; translate: -50% 4px; display: grid; gap: 1px; padding: 8px 11px; border-radius: 10px; background: var(--om-tip-bg); color: color-mix(in srgb, var(--om-surface) 82%, var(--om-tip-bg)); font: 400 13px/1.35 var(--om-font); font-style: normal; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 180ms var(--om-ease), translate 180ms var(--om-ease) }
+.ak-tip b { color: var(--om-surface) } .ak-tip[data-side='start'] { inset-inline-start: 0; translate: 0 4px } .ak-tip[data-side='end'] { inset-inline: auto 0; translate: 0 4px }
+i:hover > .ak-tip { opacity: 1; translate: -50% 0 } i:hover > .ak-tip:is([data-side='start'], [data-side='end']) { translate: 0 }
+.ak-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 8px 24px } .ak-facts div { display: grid; align-content: start } .ak-facts b { font-size: 26px; font-weight: 500; letter-spacing: -.045em; font-variant-numeric: tabular-nums } .ak-facts div > span { font-size: 13.5px; line-height: 1.35; color: var(--om-muted) }
+.ak-note { font: inherit; letter-spacing: inherit; color: inherit; text-align: start; cursor: pointer; display: grid; grid-template-columns: 30px 1fr 16px; align-items: center; gap: 12px; padding: 13px 24px 13px 20px; border: 0; border-radius: var(--om-radius-xl); background: var(--om-surface); box-shadow: 0 0 0 1px var(--om-line); transition: background-color 160ms var(--om-ease) }
+.ak-note:hover { background: var(--om-hover) } .ak-note b { display: block; font-size: 15px } .ak-note small { font-size: 13.5px; color: var(--om-muted) } .ak-note .sprig { --z: 30px }
+.sprig { display: inline-block; flex: none; inline-size: var(--z, 24px); block-size: var(--z, 24px); background: var(--om-tone, currentColor); -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat }
+/* Decks */
+.ak-two { display: grid; grid-template-columns: 336px minmax(0, 1fr); gap: 32px; padding-block-start: 24px; overflow: hidden }
+.ak-list h1, .ak-form h1 { font-size: 36px; margin-block-end: 18px }
+.ak-list li { margin-block-end: 4px } .ak-list ul { margin-inline: -14px }
+.ak-list button { font: inherit; letter-spacing: inherit; color: inherit; text-align: start; inline-size: 100%; min-block-size: 64px; padding: 0 14px; border: 0; background: none; border-radius: 14px; cursor: pointer; display: grid; grid-template-columns: 1fr auto auto; gap: 0 6px; align-items: center; transition: background-color 160ms var(--om-ease) }
+.ak-list button > svg { display: none } .ak-list button:hover { background: var(--om-hover) } .ak-list button[aria-current] { background: var(--om-selected) }
+.ak-list b { display: block; font-size: 15.5px } .ak-list small { font-size: 13px; color: var(--om-muted) } .ak-list strong { font-size: 16px } .ak-list em { font-style: normal; font-size: 13px; color: var(--om-muted) }
+.ak-deck { padding: 28px 32px 10px; block-size: 100%; overflow-y: auto; scrollbar-width: thin } .ak .ak-back { display: none }
+.ak-deckhead { display: flex; align-items: center; justify-content: space-between; gap: 20px } .ak-deckhead h2 { font-size: 28px; font-weight: 500; letter-spacing: -.045em; line-height: 1.15 } .ak-deckhead p { font-size: 15px; color: var(--om-muted); margin-block-start: 3px } .ak-deckhead .om-btn { flex: none; min-block-size: 44px; padding-inline: 18px; font-size: 15px }
+.ak-ok { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 500; color: var(--om-done-fg) }
+.ak-grow { margin-block: 26px 22px } .ak-stages { display: flex; gap: 3px; block-size: 14px } .ak-stages i { flex: 1 1 0; border-radius: 99px; background: var(--stage) } .ak-stages i[style*='flex-grow: 0'], .ak-stages i[style*='flex-grow:0'] { display: none }
+.ak-grow ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block-start: 14px } .ak-grow li { display: grid; grid-template-columns: 32px 1fr; align-items: center; column-gap: 10px } .ak-grow .sprig { grid-row: span 2; --z: 32px; background: var(--stage-ink) } .ak-grow b { font-size: 19px; letter-spacing: -.035em; line-height: 1.2 } .ak-grow li > span { font-size: 13.5px; color: var(--om-muted) }
+.ak [data-stage='none'] { --stage: var(--om-edge); --stage-ink: var(--om-neutral) } .ak [data-stage='grow'] { --stage: color-mix(in srgb, var(--om-active) 42%, var(--om-surface)); --stage-ink: var(--om-active) } .ak [data-stage='know'] { --stage: var(--om-active); --stage-ink: var(--om-active) }
+.ak-set { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-block: 14px; border-block: 1px solid var(--om-line) } .ak-set b { font-size: 15px } .ak-set p { font-size: 14px; color: var(--om-muted) }
+.ak-step { display: flex; align-items: center; gap: 4px } .ak-step output { min-inline-size: 2.4em; text-align: center; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums }
+.ak-find { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-block: 18px 6px } .ak-find label { position: relative; inline-size: 220px } .ak-find label > svg { position: absolute; inset: 50% auto auto 12px; translate: 0 -50%; color: var(--om-subtle); pointer-events: none } .ak .ak-find .om-input { padding-inline-start: 36px; inline-size: 100%; box-sizing: border-box }
+.ak-cards li + li { border-block-start: 1px solid var(--om-line) }
+.ak-cards button { font: inherit; letter-spacing: inherit; color: inherit; text-align: start; inline-size: calc(100% + 24px); margin-inline: -12px; padding: 0 12px; min-block-size: 48px; border: 0; background: none; border-radius: 10px; cursor: pointer; display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) auto 15px; gap: 16px; align-items: center; transition: background-color 160ms var(--om-ease) } .ak-cards button:hover { background: var(--om-hover) }
+.ak-cards b { font-size: 16px; font-weight: 550; overflow-wrap: anywhere } .ak-cards b[lang='ja'] { font-size: 18px; font-weight: 500 } .ak-cards button > span { font-size: 15px; color: var(--om-muted); overflow: hidden; white-space: nowrap; mask: linear-gradient(90deg, #000 calc(100% - 28px), transparent) } .ak-cards small { font-size: 13.5px; color: var(--om-muted) } .ak-cards small[data-away] { color: var(--om-waiting-fg) } .ak-cards svg { color: var(--om-subtle) }
+.ak-none { font-size: 15px; color: var(--om-muted); padding-block: 14px }
+/* Add */
+.ak-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; padding-block-start: 24px }
+.ak-form { display: grid; align-content: start; gap: 18px } .ak-form h1 { margin-block-end: 2px } .ak-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px }
+.ak :is(.om-field > label, .ak-lab) { font-size: 14px; font-weight: 550; line-height: 1.4; color: var(--om-text) }
+.ak :is(.ak-form, .ak-dialog) .om-input { font-size: 17px; min-block-size: 48px; inline-size: 100%; box-sizing: border-box; border-color: var(--om-control); border-radius: 12px; padding-inline: 14px } .ak :is(.ak-form, .ak-dialog) textarea.om-input { min-block-size: 76px; padding-block: 11px; resize: none } .ak .ak-form select.om-input { font-size: 15.5px }
+.ak .ak-seg { box-sizing: border-box; min-block-size: 48px; padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--om-control) 14%, var(--om-bg)) } .ak .ak-seg > .om-tab { min-block-size: 40px; padding-inline: 14px; font-size: 15px; border-radius: 9px }
+.ak-hint { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.45; color: var(--om-tone-fg); margin-block-start: -10px } .ak-hint svg { flex: none; margin-block-start: 2px }
+.ak-foot { display: flex; align-items: center; gap: 12px; margin-block-start: 4px } .ak-foot .om-btn { min-block-size: 46px; padding-inline: 18px; font-size: 15px } .ak-foot p { font-size: 14px; color: var(--om-muted) }
+.ak-preview { display: grid; grid-template-rows: 48px minmax(0, 1fr); gap: 12px; max-block-size: 600px } .ak-prevhead { display: flex; align-items: center; gap: 10px } .ak-prevhead h2 { margin-inline-end: auto } .ak-prevhead > span { font-size: 14px; color: var(--om-muted) }
+/* Study */
+.ak-study { inline-size: 100%; max-inline-size: 760px; margin-inline: auto; box-sizing: border-box; padding: 20px 20px 28px; display: grid; grid-template-rows: 44px minmax(0, 1fr) auto; gap: 18px }
+.ak .study-top { font-size: 15px; gap: 14px } .ak .study-top .ak-mix { flex: 1; inline-size: auto; block-size: 12px } .ak .study-top > .om-btn { min-block-size: 38px } .ak .study-top > .om-btn:last-child { min-inline-size: 7rem }
+.ak .stack { min-block-size: 0; grid-template-columns: minmax(0, 1fr) } .ak .card { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere } .ak .card { min-block-size: 0; padding: 32px 40px; overflow: hidden auto; scrollbar-width: thin; align-content: safe center; box-sizing: border-box; border-color: transparent }
+.ak .card > div { font-size: 112px; text-wrap: balance } .ak .card > div span { font-family: inherit }
+.ak .card[data-long='word'] > div { font: 500 72px/1.1 var(--om-font); letter-spacing: -.05em } .ak .card[data-long='words'] > div { font: 500 50px/1.12 var(--om-font); letter-spacing: -.045em } .ak .card[data-long='text'] > div { font: 500 40px/1.15 var(--om-font); letter-spacing: -.04em }
+.ak .card > div small { display: block; font: 400 17px/1.4 var(--om-font); letter-spacing: -.015em; color: var(--om-muted); margin-block-start: 14px }
+.ak .card hr { inline-size: 220px; border: 0; border-block-start: 1px solid var(--om-edge); margin: 6px 0 } .ak .card h2 { font-size: 34px; font-weight: 500; letter-spacing: -.045em; line-height: 1.15; text-wrap: balance } .ak .card p { font-size: 17px; line-height: 1.5; color: var(--om-muted); text-wrap: balance } .ak .card .eg { color: var(--om-text); margin-block-start: 4px }
+.ak .card[data-long='text'] { justify-items: start; text-align: start; padding-inline: 64px } .ak .card[data-long='text'] > section { justify-items: start } .ak .card[data-long='text'] hr { inline-size: 100% } .ak .card[data-long='text'] > section { inline-size: 100% } .ak .card[data-long='text'] h2 { font-size: 23px; font-weight: 450; letter-spacing: -.025em; line-height: 1.42; text-wrap: pretty }
+.ak .card .ak-edit { position: absolute; inset: 12px 12px auto auto; color: var(--om-subtle) }
+.ak .reply { min-block-size: 112px } .ak .ans button { block-size: 112px } .ak .ans .mark { inline-size: 38px; block-size: 38px; stroke-width: 1.9; color: var(--om-tone); margin-block-end: 3px } .ak .ans b { font-size: 17px } .ak .ans button > span { font-size: 14px }
+/* Progress */
+.ak-page:focus-visible { outline-offset: -4px }
+.ak-prog { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-content: start } .ak-prog > .ak-head { grid-column: 1 / -1 } .ak-prog > .ak-head { margin-block-end: 8px }
+.ak-reach ul, .ak-recall ul { display: grid; gap: 14px; margin-block-start: 22px } .ak-reach li, .ak-recall li { display: grid; grid-template-columns: 7rem minmax(0, 1fr) 2.6rem; gap: 12px; align-items: center; font-size: 14px } .ak-recall li { grid-template-columns: 9.5rem minmax(0, 1fr) 2.6rem }
+.ak-reach li > i, .ak-recall li > i { position: relative; block-size: 24px; border-radius: 99px } .ak-reach li > i::before, .ak-recall li > i::before { content: ''; position: absolute; inset: 0 auto 0 0; inline-size: var(--w); border-radius: 99px; background: var(--stage, var(--om-active)) } .ak-recall li > i { background: var(--om-track) }
+.ak-recall li > i::after { content: ''; position: absolute; inset: -4px auto -5px 90%; inline-size: 2px; background: var(--om-text) } .ak-reach b, .ak-recall b { text-align: end; font-variant-numeric: tabular-nums }
+.ak-legend { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13.5px; color: var(--om-muted); margin-block-start: 16px } .ak-legend span { display: flex; align-items: center; gap: 7px } .ak-legend i { inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--stage) } .ak-legend .ak-target i { inline-size: 2px; block-size: 14px; border-radius: 0; background: var(--om-text) }
+/* Slipping: the cards to rewrite, in a section of their own. */
+.ak-nav em, .ak-tabs em { font-style: normal; font-size: 12px; font-weight: 600; line-height: 18px; min-inline-size: 18px; box-sizing: border-box; padding-inline: 5px; border-radius: 99px; text-align: center; font-variant-numeric: tabular-nums; background: var(--om-alert-bg); color: var(--om-alert-fg) } .ak-nav em { display: inline-block; margin-inline: 7px -4px }
+.ak-fix .ak-list h1 { outline: 0; margin-block-end: 8px } .ak-list > p { font-size: 15px; line-height: 1.5; color: var(--om-muted); text-wrap: pretty; margin-block-end: 18px } .ak-list > h2 { margin-block: 26px 6px } .ak-fix b[lang='ja'] { font-size: 18px }
+.ak-list .ak-sorted { margin-inline: 0 } .ak-sorted li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 58px; margin: 0; border-block-start: 1px solid var(--om-line) } .ak-sorted .om-btn { inline-size: auto; min-block-size: 36px; padding-inline: 12px; display: inline-flex; border-radius: 10px; background: var(--om-surface); border: 1px solid var(--om-edge); font-size: 13.5px; font-weight: 500 }
+.ak-past { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-block: 22px; padding-block: 12px; border-block: 1px solid var(--om-line); font-size: 15px } .ak-past > div { --z: 30px; display: flex; gap: 6px } .ak-past > div > i { --h: 100%; position: relative; display: grid }
+.ak-fix .ak-deck { block-size: auto; align-self: start; max-block-size: 100%; padding-block-end: 28px }
+/* Text boxes grow with what is in them. */
+.ak :is(.ak-form, .ak-dialog) textarea.om-input { field-sizing: content }
+.ak-aside { font-size: 14px; color: var(--om-muted); margin-block-start: -6px }
+.ak-done .ak-note { grid-area: auto }
+/* End of the day */
+.ak-done { display: grid; gap: 16px; align-content: start } .ak-done > .ak-head { margin-block-end: 2px }
+.ak-row { padding-block: 20px } .ak-plants { --z: 32px; display: flex; flex-wrap: wrap; gap: 10px 0; margin-block: 16px 12px } .ak-plants[data-size='many'] { display: grid; grid-template-columns: repeat(28, minmax(0, 1fr)) } .ak-plants > i { --h: 100%; position: relative; display: grid; justify-items: center } .ak-plants .ak-tip { text-align: center }
+.ak-row .ak-key .sprig { --z: 22px } .ak-after { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 16px; align-items: stretch }
+.ak-missed ul { margin-block-start: 6px } .ak-missed li { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 12px; align-items: baseline; padding-block: 7px; font-size: 15px } .ak-missed li + li { border-block-start: 1px solid var(--om-line) } .ak-missed li > span { color: var(--om-muted); overflow: hidden; white-space: nowrap; mask: linear-gradient(90deg, #000 calc(100% - 28px), transparent) }
+.ak-next h2 { font-size: 24px; font-weight: 500; letter-spacing: -.04em } .ak-next > p { font-size: 16px } .ak-next .om-btn { margin: 18px 8px 0 0 }
+/* The edit window */
+.ak-veil { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, #0c160a 42%, transparent); animation: ans-in 160ms var(--om-ease) }
+.ak-dialog { inline-size: 100%; max-inline-size: 480px; max-block-size: 100%; overflow: auto; box-sizing: border-box; display: grid; gap: 18px; padding: 26px 28px 24px; border-radius: 24px; background: var(--om-surface); box-shadow: var(--om-shadow-lg) } .ak-dialog h2 { font-size: 24px; font-weight: 500; letter-spacing: -.04em }
+/* Shorter windows and phones. */
+@media (max-height: 760px) { .ak .card > div { font-size: 88px } }
+@container ak (max-width: 900px) {
+  .ak-today { grid-template: 'head' auto 'plan' auto 'decks' auto 'ahead' auto 'facts' auto 'note' auto / minmax(0, 1fr) } .ak-prog, .ak-add { grid-template-columns: minmax(0, 1fr); gap: 16px } .ak-two { grid-template-columns: 260px minmax(0, 1fr); gap: 20px } .ak-sync { display: none } .ak-preview { block-size: 420px }
+}
+@container ak (max-width: 640px) {
+  .ak-in { grid-template-rows: minmax(0, 1fr) auto } .ak-top, .ak-wide, .ak .ak-wide { display: none }
+  .ak-tabs { display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 4px 10px; background: var(--om-surface); border-block-start: 1px solid var(--om-line) }
+  .ak-tabs button { font: inherit; font-size: 12px; font-weight: 500; letter-spacing: -.005em; color: var(--om-muted); background: none; border: 0; border-radius: 12px; min-block-size: 50px; display: grid; justify-items: center; align-content: center; gap: 3px; cursor: pointer } .ak-tabs button[aria-current] { color: var(--om-accent) }
+  .ak h1 { font-size: 42px } .ak-page { padding: 36px 20px 24px; scrollbar-width: none } .ak-today .ak-head { display: contents } .ak-head h1 { margin-block: 4px 6px } .ak-head .ak-lead { font-size: 16px }
+  .ak-box { padding: 18px 18px } .ak-key { gap: 6px 16px; font-size: 14px }
+  .ak-today { display: flex; flex-direction: column; gap: 14px; padding-block-end: 0; block-size: 100% } .ak-today > * { flex: none } .ak-plan { margin-block: 2px 4px } .ak-today .ak-big { order: 9; position: sticky; z-index: 3; inset-block-end: 14px; min-block-size: 56px; margin-block: auto 14px }
+  .ak-today::after { content: ''; order: 10; position: sticky; z-index: 2; inset-block-end: 0; flex: none; block-size: 84px; margin-block-start: -98px; background: linear-gradient(transparent, var(--om-bg) 45%); pointer-events: none }
+  .ak-decks { align-self: auto; padding-block: 6px } .ak-decks h2 { display: none } .ak-decks ul { margin: 0 } .ak-decks button { grid-template-columns: minmax(0, 1fr) auto; gap: 7px 12px; min-block-size: 60px; align-content: center } .ak-decks small, .ak-decks button > svg { display: none } .ak-decks strong { grid-area: 1 / 2; font-size: 16px } .ak-decks button > .ak-len { grid-column: 1 / -1 } .ak-decks button:disabled .ak-len { display: none }
+  .ak-facts { padding: 4px 4px } .ak-week { block-size: 76px } .ak-days { gap: 8px } .ak-week { gap: 2px } .ak-days small { font-size: 11.5px }
+  .ak-two { display: block; overflow-y: auto } .ak-two[data-open='false'] .ak-deck, .ak-two[data-open='true'] .ak-list { display: none } .ak-list ul { margin: 0; background: var(--om-surface); border-radius: var(--om-radius-xl); box-shadow: 0 0 0 1px var(--om-line); padding: 4px } .ak-list li { margin: 0 } .ak-list button { grid-template-columns: 1fr auto auto 16px; border-radius: 16px } .ak-list button > svg { display: block } .ak-list button[aria-current] { background: none } .ak-list button:hover { background: var(--om-hover) }
+  .ak-two[data-open='true'] { padding-block-start: 16px } .ak-deck { background: none; box-shadow: none; padding: 0; block-size: auto; overflow: visible } .ak .ak-back { display: inline-flex; margin: 0 0 10px -12px; min-block-size: 44px } .ak-deckhead { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px } .ak-deckhead .om-btn { min-block-size: 54px; font-size: 16px; border-radius: 14px }
+  .ak-grow li { grid-template-columns: 1fr; row-gap: 1px } .ak-grow .sprig { grid-row: auto; margin-block-end: 2px } .ak-step .om-btn { min-block-size: 44px; min-inline-size: 44px } .ak-set p { max-inline-size: 15em } .ak-find label { inline-size: 190px } .ak .ak-find .om-input { min-block-size: 44px; font-size: 16px } .ak-cards button { grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; min-block-size: 64px; align-content: center } .ak-cards button > svg { display: none } .ak-cards button > span { grid-column: 1 } .ak-cards small { grid-area: 1 / 2 / span 2 }
+  .ak-add { display: flex; flex-direction: column; gap: 22px } .ak-add > * { flex: none } .ak-form { gap: 15px } .ak-pair { grid-template-columns: minmax(0, 1fr) } .ak .ak-seg { inline-size: 100% } .ak .ak-seg > .om-tab { flex: 1 } .ak-foot { flex-wrap: wrap } .ak-form .ak-foot .om-primary { inline-size: 100%; min-block-size: 54px; font-size: 16px } .ak-foot p { flex: 1 } .ak-prevhead .om-btn, .ak-form .ak-foot .om-ghost { min-block-size: 44px } .ak-preview { block-size: 400px }
+  .ak-study { padding: 14px 16px 20px; gap: 16px; grid-template-rows: auto minmax(0, 1fr) auto } .ak .study-top { display: grid; grid-template-columns: auto 1fr auto auto; gap: 4px 8px } .ak .study-top > .om-btn { min-block-size: 44px } .ak .study-top > .om-btn:first-child { min-inline-size: 44px; margin-inline-start: -8px } .ak .study-top > .om-btn:last-child { min-inline-size: 0 } .ak .study-top > span { order: 0; min-inline-size: 0; color: var(--om-muted) } .ak .study-top .ak-mix { grid-row: 2; grid-column: 1 / -1 } .ak .study-top b { overflow: hidden; white-space: nowrap }
+  .ak .card { padding: 24px 22px } .ak .card > div { font-size: 92px } .ak .card[data-long='word'] > div { font-size: 54px } .ak .card[data-long='words'] > div { font-size: 38px } .ak .card[data-long='text'] > div { font-size: 32px } .ak .card[data-long='text'] { padding-inline: 26px } .ak .card[data-long='text'] h2 { font-size: 20px } .ak .card h2 { font-size: 30px } .ak .card p { font-size: 16px } .ak .card .ak-edit { inset: 6px 6px auto auto; min-block-size: 44px; min-inline-size: 44px }
+  .ak .ans { gap: 8px } .ak .ans button { block-size: 124px } .ak .reply { min-block-size: 124px } .ak .ans small { display: none } .ak .show .om-btn { min-block-size: 64px }
+  .ak-prog, .ak-done { display: flex; flex-direction: column; gap: 14px } .ak-prog > *, .ak-done > * { flex: none } .ak-recall li { grid-template-columns: 8.6rem minmax(0, 1fr) 2.5rem } .ak-reach li { grid-template-columns: 6.4rem minmax(0, 1fr) 2.5rem }
+  .ak-tabs button { position: relative } .ak-tabs em { position: absolute; inset: 2px auto auto calc(50% + 6px); font-size: 11px; line-height: 16px; min-inline-size: 16px; padding-inline: 4px }
+  .ak-fix .ak-list h1 { margin-block-end: 6px } .ak-list .ak-sorted { padding: 2px 16px } .ak-sorted li:first-child { border: 0 } .ak-sorted .om-btn { min-block-size: 44px } .ak-past { display: grid; justify-content: stretch; gap: 8px } .ak-fix .ak-list button:not(.om-btn) { grid-template-columns: minmax(0, 1fr) auto 16px; gap: 10px } .ak-past > div { justify-content: space-between; gap: 0 } .ak-fix .ak-deck { padding: 0; max-block-size: none } .ak-fix .ak-foot .om-btn:not(.om-primary) { flex: 1; min-block-size: 48px; padding-inline: 8px }
+  .ak-plants { --z: 24px; gap: 8px 0 } .ak-plants[data-size='many'] { grid-template-columns: repeat(12, minmax(0, 1fr)) } .ak-after { grid-template-columns: minmax(0, 1fr); gap: 14px } .ak-missed li { grid-template-columns: 7.4rem minmax(0, 1fr) } .ak-next .om-btn { inline-size: 100%; margin: 12px 0 0 }
+  .ak-veil { place-items: end center; padding: 0 } .ak-dialog { border-radius: 28px 28px 0 0; padding: 24px 20px 24px } .ak-dialog .ak-foot .om-btn { flex: 1; min-block-size: 52px }
+}
+@media (prefers-reduced-motion: reduce) { .ak *, .ak *::before { animation: none !important; transition: none !important } }
+.sprig[data-n='0'] { --m: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 28 28%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M5 24.5h18%22 opacity=%22.32%22%3E%3C/path%3E%3Cellipse cx=%2214%22 cy=%2220.6%22 rx=%223.6%22 ry=%222.7%22 fill=%22%23000%22 stroke=%22none%22%3E%3C/ellipse%3E%3C/svg%3E") }
+.sprig[data-n='1'] { --m: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 28 28%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M5 24.5h18%22 opacity=%22.32%22%3E%3C/path%3E%3Cpath d=%22M14 24v-7%22%3E%3C/path%3E%3Cpath d=%22M14 17.5c1 -1 5 -1.5 7 -6 -4.5 -0.6 -7.6 1.4 -7 6z%22 fill=%22%23000%22 stroke=%22none%22%3E%3C/path%3E%3C/svg%3E") }
+.sprig[data-n='2'] { --m: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 28 28%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M5 24.5h18%22 opacity=%22.32%22%3E%3C/path%3E%3Cpath d=%22M14 24V12%22%3E%3C/path%3E%3Cpath d=%22M14 18.5c-1 -1 -5 -1.5 -7 -6 4.5 -0.6 7.6 1.4 7 6z%22 fill=%22%23000%22 stroke=%22none%22%3E%3C/path%3E%3Cpath d=%22M14 13.5c1.05 -1.05 5.25 -1.5750000000000002 7.3500000000000005 -6.300000000000001 -4.7250000000000005 -0.63 -7.9799999999999995 1.47 -7.3500000000000005 6.300000000000001z%22 fill=%22%23000%22 stroke=%22none%22%3E%3C/path%3E%3C/svg%3E") }
+.sprig[data-n='3'] { --m: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 28 28%22 fill=%22none%22 stroke=%22%23000%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M5 24.5h18%22 opacity=%22.32%22%3E%3C/path%3E%3Cpath d=%22M14 24V8%22%3E%3C/path%3E%3Cpath d=%22M14 20.5c0.95 -0.95 4.75 -1.4249999999999998 6.6499999999999995 -5.699999999999999 -4.2749999999999995 -0.57 -7.22 1.3299999999999998 -6.6499999999999995 5.699999999999999z%22 fill=%22%23000%22 stroke=%22none%22%3E%3C/path%3E%3Cpath d=%22M14 16.5c-1.05 -1.05 -5.25 -1.5750000000000002 -7.3500000000000005 -6.300000000000001 4.7250000000000005 -0.63 7.9799999999999995 1.47 7.3500000000000005 6.300000000000001z%22 fill=%22%23000%22 stroke=%22none%22%3E%3C/path%3E%3Cpath d=%22M14 10.5c1.05 -1.05 5.25 -1.5750000000000002 7.3500000000000005 -6.300000000000001 -4.7250000000000005 -0.63 -7.9799999999999995 1.47 -7.3500000000000005 6.300000000000001z%22 fill=%22%23000%22 stroke=%22none%22%3E%3C/path%3E%3Cpath d=%22M14 8.8c-0.8 -0.8 -4.0 -1.2000000000000002 -5.6000000000000005 -4.800000000000001 3.6 -0.48 6.08 1.1199999999999999 5.6000000000000005 4.800000000000001z%22 fill=%22%23000%22 stroke=%22none%22%3E%3C/path%3E%3C/svg%3E") }

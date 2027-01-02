@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study app prototype</title>
+<!-- Open this file in a browser. ?screen=today|study|slip|slip-card|done|decks|add|progress &theme=light|dark -->
+<link rel="stylesheet" href="../../../src/anki_sync_hub/static/omakase/css/omakase.css">
+<link rel="stylesheet" href="app.css">
+<script src="vendor/preact.min.umd.js"></script>
+<script src="prototype.js"></script>
+</head>
+<body>
+
+<!-- The markup of every screen. -->
+<script type="text/plain" id="view">
+<div class="om-app ak" data-theme="grove-{{ theme }}" data-density="comfortable"><div class="ak-in" data-screen="{{ screen }}" tabindex="-1" onKeyDown="{{ homeKeys }}"><sc-if value="{{ hasTop }}" hint-placeholder-val="{{ true }}"><header class="ak-top"><b class="ak-name">anki</b><nav class="ak-nav" aria-label="Main"><button type="button" aria-current="{{ at.today }}" onClick="{{ to.today }}"><span>Today</span></button><button type="button" aria-current="{{ at.decks }}" onClick="{{ to.decks }}"><span>Decks</span></button><button type="button" aria-current="{{ at.add }}" onClick="{{ to.add }}"><span>Add</span></button><button type="button" aria-current="{{ at.slips }}" onClick="{{ to.slips }}"><span>Slipping</span><sc-if value="{{ hasSlips }}" hint-placeholder-val="{{ true }}"><em aria-label="{{ slipNav }} to sort out">{{ slipNav }}</em></sc-if></button><button type="button" aria-current="{{ at.progress }}" onClick="{{ to.progress }}"><span>Progress</span></button></nav><span class="ak-sync"><svg class="om-icon" style="width:15px;height:15px" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"></path></svg>Synced 2 min ago</span><button type="button" class="om-btn om-ghost om-icon-btn" aria-label="{{ themeLabel }}" onClick="{{ flip }}"><sc-if value="{{ isLight }}" hint-placeholder-val="{{ true }}"><svg class="om-icon" style="width:18px;height:18px" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg></sc-if><sc-if value="{{ isDark }}" hint-placeholder-val="{{ false }}"><svg class="om-icon" style="width:18px;height:18px" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg></sc-if></button></header></sc-if><sc-if value="{{ is.today }}" hint-placeholder-val="{{ true }}"><main class="ak-page ak-today">
+<section class="ak-head"><div><p>Monday, 28 December</p><h1>{{ headline }}</h1><p class="ak-lead">{{ lead }}</p></div><sc-if value="{{ hasCards }}" hint-placeholder-val="{{ true }}"><button type="button" class="om-btn om-primary ak-big" onClick="{{ startAll }}">{{ startLabel }}<kbd class="om-kbd ak-wide">Space</kbd></button></sc-if><sc-if value="{{ noCards }}" hint-placeholder-val="{{ false }}"><button type="button" class="om-btn ak-big" onClick="{{ to.add }}"><svg class="om-icon" style="width:18px;height:18px" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>Add cards</button></sc-if></section>
+<section class="ak-plan" aria-label="Cards left today"><div class="ak-mix ak-mix-l" aria-hidden="true"><sc-for list="{{ plan }}" as="p" hint-placeholder-count="4"><i data-tone="{{ p.tone }}" data-done="{{ p.done }}" style="flex-grow:{{ p.v }}"></i></sc-for></div><ul class="ak-key"><sc-for list="{{ kinds }}" as="k" hint-placeholder-count="3"><li><i data-tone="{{ k.tone }}" data-done="{{ k.done }}"></i><b>{{ k.v }}</b> {{ k.label }}</li></sc-for></ul></section>
+<section class="ak-box ak-decks"><h2>Decks</h2><ul><sc-for list="{{ decks }}" as="d" hint-placeholder-count="5"><li><button type="button" onClick="{{ d.study }}" disabled="{{ d.none }}" aria-label="{{ d.studyLabel }}"><span><b>{{ d.name }}</b><small>{{ d.size }} cards</small></span><span class="ak-len" style="--w:{{ d.w }}"><div class="ak-mix " aria-hidden="true"><sc-for list="{{ d.parts }}" as="p" hint-placeholder-count="4"><i data-tone="{{ p.tone }}" data-done="{{ p.done }}" style="flex-grow:{{ p.v }}"></i></sc-for></div></span><strong>{{ d.leftText }}</strong><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></button></li></sc-for></ul></section>
+<section class="ak-box ak-ahead"><h2>Next 30 days</h2><div class="ak-days" role="img" aria-label="{{ loadLabel }}"><sc-for list="{{ weeks }}" as="w" hint-placeholder-count="5"><div><div class="ak-week"><sc-for list="{{ w.days }}" as="d" hint-placeholder-count="7"><i data-now="{{ d.now }}" style="--h:{{ d.h }}"><span class="ak-tip" data-side="{{ d.side }}"><b>{{ d.n }} cards</b>{{ d.date }}</span></i></sc-for></div><small>{{ w.label }}</small></div></sc-for></div></section>
+<section class="ak-facts"><div><b>91%</b><span>remembered this month</span></div><div><b>{{ streak }}</b><span>days in a row</span></div><div><b>2,412</b><span>cards you know well</span></div></section>
+<sc-if value="{{ hasSlips }}" hint-placeholder-val="{{ true }}"><button type="button" class="ak-note" onClick="{{ to.slips }}"><i class="sprig" data-n="0" data-tone="red"></i><span><b>{{ slipCount }}</b><small>Rewriting a card usually helps more than another try.</small></span><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></button></sc-if>
+</main></sc-if><sc-if value="{{ is.decks }}" hint-placeholder-val="{{ false }}"><main class="ak-page ak-two" data-open="{{ deckOpen }}">
+<section class="ak-list"><h1>Decks</h1><ul><sc-for list="{{ decks }}" as="d" hint-placeholder-count="5"><li><button type="button" aria-current="{{ d.current }}" onClick="{{ d.open }}"><span><b>{{ d.name }}</b><small>{{ d.size }} cards</small></span><strong>{{ d.leftText }}</strong><em>{{ d.todayWord }}</em><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></button></li></sc-for></ul></section>
+<section class="ak-box ak-deck" aria-label="{{ deck.name }}">
+<button type="button" class="om-btn om-ghost ak-back" onClick="{{ closeDeck }}"><svg class="om-icon" style="width:18px;height:18px" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>Decks</button>
+<div class="ak-deckhead"><div><h2>{{ deck.name }}</h2><p>{{ deck.size }} cards, last studied {{ deck.last }}</p></div><sc-if value="{{ deckHas }}" hint-placeholder-val="{{ true }}"><button type="button" class="om-btn om-primary" onClick="{{ deckGo }}">{{ deckStudy }}</button></sc-if><sc-if value="{{ deckDone }}" hint-placeholder-val="{{ false }}"><span class="ak-ok"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"></path></svg>Done for today</span></sc-if></div>
+<div class="ak-grow"><div class="ak-stages" aria-hidden="true"><sc-for list="{{ stages }}" as="s" hint-placeholder-count="3"><i data-stage="{{ s.key }}" style="flex-grow:{{ s.v }}"></i></sc-for></div><ul><sc-for list="{{ stages }}" as="s" hint-placeholder-count="3"><li data-stage="{{ s.key }}"><i class="sprig" data-n="{{ s.mark }}"></i><b>{{ s.n }}</b><span>{{ s.label }}</span></li></sc-for></ul></div>
+<div class="ak-set"><div><b>New cards a day</b><p>{{ paceNote }}</p></div><div class="ak-step"><button type="button" class="om-btn om-icon-btn" aria-label="Fewer new cards a day" disabled="{{ paceMin }}" onClick="{{ paceDown }}"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"></path></svg></button><output aria-live="polite">{{ pace }}</output><button type="button" class="om-btn om-icon-btn" aria-label="More new cards a day" disabled="{{ paceMax }}" onClick="{{ paceUp }}"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button></div></div>
+<div class="ak-find"><h3>Cards</h3><label><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><input class="om-input" type="search" aria-label="Find a card in this deck" placeholder="Find a card" value="{{ find }}" onChange="{{ setFind }}"></label></div>
+<ul class="ak-cards"><sc-for list="{{ cards }}" as="c" hint-placeholder-count="6"><li><button type="button" onClick="{{ c.edit }}" aria-label="{{ c.editLabel }}"><b lang="{{ c.lang }}">{{ c.f }}</b><span>{{ c.b }}</span><small data-away="{{ c.away }}">{{ c.next }}</small><svg class="om-icon" style="width:15px;height:15px" aria-hidden="true" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg></button></li></sc-for></ul><sc-if value="{{ noFind }}" hint-placeholder-val="{{ false }}"><p class="ak-none">No card matches “{{ find }}”.</p></sc-if>
+</section></main></sc-if><sc-if value="{{ is.add }}" hint-placeholder-val="{{ false }}"><main class="ak-page ak-add">
+<section class="ak-form" onKeyDown="{{ addKeys }}"><h1>Add a card</h1>
+<div class="ak-pair"><div class="om-field"><label for="a-deck">Deck</label><select class="om-input" id="a-deck" value="{{ draft.deck }}" onChange="{{ setDeck }}"><sc-for list="{{ deckNames }}" as="o" hint-placeholder-count="5"><option value="{{ o.id }}">{{ o.name }}</option></sc-for></select></div>
+<div class="om-field"><span class="ak-lab">Ask it</span><div class="om-tabs om-segmented ak-seg" role="group" aria-label="Ask it"><button type="button" class="om-tab" onClick="{{ oneWay }}" aria-pressed="{{ isOne }}">One way</button><button type="button" class="om-tab" onClick="{{ bothWays }}" aria-pressed="{{ isBoth }}">Both ways</button></div></div></div>
+<div class="om-field"><label for="a-front">Front</label><input class="om-input" id="a-front" value="{{ draft.f }}" onChange="{{ setF }}" ref="{{ frontRef }}" autocomplete="off"></div><sc-if value="{{ dupe }}" hint-placeholder-val="{{ false }}"><p class="ak-hint" data-tone="amber"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg><span>You already have this card in {{ dupeDeck }}.</span></p></sc-if>
+<div class="om-field"><label for="a-back">Back</label><textarea class="om-input" id="a-back" value="{{ draft.b }}" onChange="{{ setB }}" rows="2" placeholder="Shift Enter for a new line"></textarea></div><sc-if value="{{ long }}" hint-placeholder-val="{{ false }}"><p class="ak-hint" data-tone="amber"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg>Long answers are hard to remember. Could this be two cards?</p></sc-if>
+<div class="om-field"><label for="a-eg">Example, optional</label><input class="om-input" id="a-eg" value="{{ draft.eg }}" onChange="{{ setEg }}"></div>
+<div class="ak-foot"><button type="button" class="om-btn om-primary" onClick="{{ addCard }}" disabled="{{ cannotAdd }}">{{ addLabel }}<kbd class="om-kbd ak-wide">Enter</kbd></button><p aria-live="polite">{{ addedText }}</p><sc-if value="{{ canUnadd }}" hint-placeholder-val="{{ false }}"><button type="button" class="om-btn om-ghost" onClick="{{ unadd }}">Undo</button></sc-if></div></section>
+<section class="ak-preview" aria-label="Preview"><div class="ak-prevhead"><h2>Preview</h2><sc-if value="{{ bothOn }}" hint-placeholder-val="{{ true }}"><span>{{ sideNote }}</span><button type="button" class="om-btn om-sm" onClick="{{ swap }}"><svg class="om-icon" style="width:15px;height:15px" aria-hidden="true" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4"></path><path d="M17 20V4"></path><path d="m3 8 4-4 4 4"></path><path d="M7 4v16"></path></svg>Other way</button></sc-if></div>
+<div class="stack"><article class="om-card card" data-open="true" data-long="{{ prev.long }}"><div lang="{{ prev.lang }}">{{ prev.q }}</div><section><hr><h2 lang="{{ prev.lang2 }}">{{ prev.a }}</h2><p class="eg">{{ prev.eg }}</p></section></article></div></section></main></sc-if><sc-if value="{{ is.slips }}" hint-placeholder-val="{{ false }}"><main class="ak-page ak-two ak-fix" data-open="{{ slipOpen }}">
+<section class="ak-list"><h1 tabindex="-1" ref="{{ slipsRef }}">Slipping</h1><p>{{ slipLead }}</p><ul><sc-for list="{{ toFix }}" as="d" hint-placeholder-count="2"><li><button type="button" aria-current="{{ d.current }}" onClick="{{ d.open }}"><span><b lang="{{ d.lang }}">{{ d.f }}</b><small>{{ d.deck }}</small></span><em>{{ d.note }}</em><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></button></li></sc-for></ul>
+<sc-if value="{{ hasSorted }}" hint-placeholder-val="{{ false }}"><h2>Sorted out</h2><ul class="ak-sorted"><sc-for list="{{ sorted }}" as="d" hint-placeholder-count="1"><li><div><b lang="{{ d.lang }}">{{ d.f }}</b><small>{{ d.how }}</small></div><button type="button" class="om-btn om-sm" onClick="{{ d.undo }}" aria-label="{{ d.undoLabel }}">{{ d.word }}</button></li></sc-for></ul></sc-if></section>
+<sc-if value="{{ slipShown }}" hint-placeholder-val="{{ true }}"><form class="ak-box ak-deck" aria-label="Rewrite this card" onSubmit="{{ slipSave }}">
+<button type="button" class="om-btn om-ghost ak-back" onClick="{{ closeSlip }}"><svg class="om-icon" style="width:18px;height:18px" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>Slipping</button>
+<div class="ak-deckhead"><div><h2 lang="{{ slipCard.lang }}">{{ slipCard.f }}</h2><p>{{ slipCard.note }} · {{ slipCard.deck }}</p></div></div>
+<div class="ak-past"><span>Last ten answers</span><div role="img" aria-label="{{ historyLabel }}"><sc-for list="{{ history }}" as="p" hint-placeholder-count="10"><i data-tone="{{ p.tone }}"><i class="sprig" data-n="{{ p.n }}"></i><span class="ak-tip" data-side="mid">{{ p.word }}</span></i></sc-for></div></div>
+<div class="ak-form"><div class="om-field"><label for="s-front">Front</label><input class="om-input" id="s-front" value="{{ slipDraft.f }}" onChange="{{ setSF }}" autocomplete="off"></div><div class="om-field"><label for="s-back">Back</label><textarea class="om-input" id="s-back" value="{{ slipDraft.b }}" onChange="{{ setSB }}" rows="3"></textarea></div><sc-if value="{{ slipLong }}" hint-placeholder-val="{{ false }}"><p class="ak-hint" data-tone="amber"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg><span>This answer is long. Try one fact.</span></p></sc-if><div class="om-field"><label for="s-hint">Hint, shown with the front</label><input class="om-input" id="s-hint" value="{{ slipDraft.h }}" onChange="{{ setSH }}" placeholder="Optional"></div>
+<div class="ak-foot"><button type="submit" class="om-btn om-primary" disabled="{{ cannotFix }}">Save card</button><button type="button" class="om-btn " onClick="{{ slipAside }}">Set it aside</button><button type="button" class="om-btn om-ghost" onClick="{{ slipKeep }}">Leave it as it is</button></div><p class="ak-aside">A card you set aside is not asked again until you bring it back.</p></div></form></sc-if></main></sc-if><sc-if value="{{ is.progress }}" hint-placeholder-val="{{ false }}"><main class="ak-page ak-prog" tabindex="0" aria-label="Progress"><section class="ak-head"><div><p>Progress</p><h1>You know 2,412 cards well</h1><p class="ak-lead">You remember them for three weeks or more. 186 joined this month.</p></div></section>
+<section class="ak-box ak-reach"><h2>How long you remember</h2><p>Cards, by the time until you see them again</p><ul><sc-for list="{{ reach }}" as="r" hint-placeholder-count="6"><li data-stage="{{ r.stage }}"><span>{{ r.label }}</span><i style="--w:{{ r.w }}"></i><b>{{ r.n }}</b></li></sc-for></ul><div class="ak-legend"><span data-stage="grow"><i></i>Still growing, 700</span><span data-stage="know"><i></i>You know them, 2,412</span></div></section>
+<section class="ak-box ak-recall"><h2>Remembered this month: 91%</h2><p>Your target is 90%, so nothing needs to change.</p><ul><sc-for list="{{ recall }}" as="r" hint-placeholder-count="5"><li><span>{{ r.name }}</span><i style="--w:{{ r.w }}"></i><b>{{ r.v }}</b></li></sc-for></ul><div class="ak-legend"><span class="ak-target"><i></i>Target, 90%</span></div></section></main></sc-if><sc-if value="{{ is.study }}" hint-placeholder-val="{{ false }}"><main class="ak-study" onKeyDown="{{ studyKeys }}"><div class="study-top"><button type="button" class="om-btn om-ghost om-icon-btn" aria-label="Stop here, your answers are kept" onClick="{{ to.today }}"><svg class="om-icon" style="width:18px;height:18px" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button><b>{{ card.deckName }}</b><div class="ak-mix " aria-hidden="true"><sc-for list="{{ runMix }}" as="p" hint-placeholder-count="4"><i data-tone="{{ p.tone }}" data-done="{{ p.done }}" style="flex-grow:{{ p.v }}"></i></sc-for></div><span>{{ runLeft }} left</span><button type="button" class="om-btn om-sm" disabled="{{ cannotUndo }}" onClick="{{ undo }}">{{ undoLabel }}</button></div>
+<div class="stack"><article class="om-card card" data-open="{{ openAttr }}" data-long="{{ card.long }}"><button type="button" class="om-btn om-ghost om-icon-btn ak-edit" aria-label="Edit this card" onClick="{{ editCard }}"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg></button><div><span lang="{{ card.lang }}">{{ card.f }}</span><sc-if value="{{ hasHint }}" hint-placeholder-val="{{ false }}"><small>Hint: {{ card.h }}</small></sc-if></div><section aria-hidden="{{ hiddenAttr }}"><hr><h2>{{ card.b }}</h2><p><sc-if value="{{ hasKana }}" hint-placeholder-val="{{ true }}"><span lang="ja">{{ card.kana }}</span> · </sc-if>{{ card.sub }}</p><p class="eg"><span lang="{{ card.lang }}">{{ card.eg }}</span> {{ card.en }}</p></section></article></div>
+<div class="reply"><sc-if value="{{ showKeys }}" hint-placeholder-val="{{ true }}"><div class="ans" role="group" aria-label="How well did you know it?"><button type="button" data-tone="red" data-state="{{ k0.state }}" ref="{{ k0.ref }}" onClick="{{ k0.go }}"><svg class="mark" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 24.5h18" opacity=".32"></path><ellipse cx="14" cy="20.6" rx="3.6" ry="2.7" fill="currentColor" stroke="none"></ellipse></svg><b>Again</b><span>{{ k0.time }}</span><small aria-hidden="true">1</small></button><button type="button" data-tone="amber" data-state="{{ k1.state }}" ref="{{ k1.ref }}" onClick="{{ k1.go }}"><svg class="mark" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 24.5h18" opacity=".32"></path><path d="M14 24v-7"></path><path d="M14 17.5c1 -1 5 -1.5 7 -6 -4.5 -0.6 -7.6 1.4 -7 6z" fill="currentColor" stroke="none"></path></svg><b>Hard</b><span>{{ k1.time }}</span><small aria-hidden="true">2</small></button><button type="button" data-tone="blue" data-state="{{ k2.state }}" ref="{{ k2.ref }}" onClick="{{ k2.go }}"><svg class="mark" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 24.5h18" opacity=".32"></path><path d="M14 24V12"></path><path d="M14 18.5c-1 -1 -5 -1.5 -7 -6 4.5 -0.6 7.6 1.4 7 6z" fill="currentColor" stroke="none"></path><path d="M14 13.5c1.05 -1.05 5.25 -1.5750000000000002 7.3500000000000005 -6.300000000000001 -4.7250000000000005 -0.63 -7.9799999999999995 1.47 -7.3500000000000005 6.300000000000001z" fill="currentColor" stroke="none"></path></svg><b>Good</b><span>{{ k2.time }}</span><small aria-hidden="true">3</small></button><button type="button" data-tone="green" data-state="{{ k3.state }}" ref="{{ k3.ref }}" onClick="{{ k3.go }}"><svg class="mark" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 24.5h18" opacity=".32"></path><path d="M14 24V8"></path><path d="M14 20.5c0.95 -0.95 4.75 -1.4249999999999998 6.6499999999999995 -5.699999999999999 -4.2749999999999995 -0.57 -7.22 1.3299999999999998 -6.6499999999999995 5.699999999999999z" fill="currentColor" stroke="none"></path><path d="M14 16.5c-1.05 -1.05 -5.25 -1.5750000000000002 -7.3500000000000005 -6.300000000000001 4.7250000000000005 -0.63 7.9799999999999995 1.47 7.3500000000000005 6.300000000000001z" fill="currentColor" stroke="none"></path><path d="M14 10.5c1.05 -1.05 5.25 -1.5750000000000002 7.3500000000000005 -6.300000000000001 -4.7250000000000005 -0.63 -7.9799999999999995 1.47 -7.3500000000000005 6.300000000000001z" fill="currentColor" stroke="none"></path><path d="M14 8.8c-0.8 -0.8 -4.0 -1.2000000000000002 -5.6000000000000005 -4.800000000000001 3.6 -0.48 6.08 1.1199999999999999 5.6000000000000005 4.800000000000001z" fill="currentColor" stroke="none"></path></svg><b>Easy</b><span>{{ k3.time }}</span><small aria-hidden="true">4</small></button></div></sc-if><sc-if value="{{ showAsk }}" hint-placeholder-val="{{ false }}"><div class="show"><button type="button" class="om-btn om-primary" ref="{{ askRef }}" onClick="{{ show }}">Show answer <kbd class="om-kbd ak-wide">Space</kbd></button><p aria-live="polite">{{ lastText }}</p></div></sc-if></div></main></sc-if><sc-if value="{{ is.done }}" hint-placeholder-val="{{ false }}"><main class="ak-page ak-done"><section class="ak-head"><div><p>{{ doneWhere }}</p><h1>{{ doneTitle }}</h1><p class="ak-lead">{{ doneLead }}</p></div></section>
+<section class="ak-box ak-row"><h2>{{ firstTry }}</h2><p>Each plant is a card, in the order you saw them.</p><div class="ak-plants" role="img" aria-label="{{ plantLabel }}" data-size="{{ plantSize }}"><sc-for list="{{ plants }}" as="p" hint-placeholder-count="84"><i data-tone="{{ p.tone }}"><i class="sprig" data-n="{{ p.n }}"></i><span class="ak-tip" data-side="{{ p.side }}"><b lang="{{ p.lang }}">{{ p.f }}</b>{{ p.word }}</span></i></sc-for></div>
+<ul class="ak-key"><sc-for list="{{ tally }}" as="t" hint-placeholder-count="4"><li data-tone="{{ t.tone }}"><i class="sprig" data-n="{{ t.n }}"></i><b>{{ t.v }}</b> {{ t.label }}</li></sc-for></ul></section>
+<div class="ak-after"><sc-if value="{{ hasMissed }}" hint-placeholder-val="{{ true }}"><section class="ak-box ak-missed"><h2>Forgotten today</h2><ul><sc-for list="{{ missed }}" as="m" hint-placeholder-count="4"><li><b lang="{{ m.lang }}">{{ m.f }}</b><span>{{ m.b }}</span></li></sc-for></ul></section></sc-if>
+<section class="ak-box ak-next"><h2>{{ nextTitle }}</h2><p>{{ nextText }}</p><sc-if value="{{ hasNext }}" hint-placeholder-val="{{ true }}"><button type="button" class="om-btn om-primary ak-big" onClick="{{ nextGo }}">{{ nextLabel }}</button></sc-if><button type="button" class="om-btn ak-big" onClick="{{ to.today }}">Back to today</button></section></div><sc-if value="{{ hasSlips }}" hint-placeholder-val="{{ true }}"><button type="button" class="ak-note" onClick="{{ to.slips }}"><i class="sprig" data-n="0" data-tone="red"></i><span><b>{{ slipCount }}</b><small>Rewriting a card usually helps more than another try.</small></span><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></button></sc-if></main></sc-if><sc-if value="{{ hasTop }}" hint-placeholder-val="{{ true }}"><nav class="ak-tabs" aria-label="Main"><button type="button" aria-current="{{ at.today }}" onClick="{{ to.today }}"><svg class="om-icon" style="width:20px;height:20px" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-3"></path></svg><span>Today</span></button><button type="button" aria-current="{{ at.decks }}" onClick="{{ to.decks }}"><svg class="om-icon" style="width:20px;height:20px" aria-hidden="true" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path></svg><span>Decks</span></button><button type="button" aria-current="{{ at.add }}" onClick="{{ to.add }}"><svg class="om-icon" style="width:20px;height:20px" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg><span>Add</span></button><button type="button" aria-current="{{ at.slips }}" onClick="{{ to.slips }}"><svg class="om-icon" style="width:20px;height:20px" aria-hidden="true" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg><span>Slipping</span><sc-if value="{{ hasSlips }}" hint-placeholder-val="{{ true }}"><em aria-label="{{ slipNav }} to sort out">{{ slipNav }}</em></sc-if></button><button type="button" aria-current="{{ at.progress }}" onClick="{{ to.progress }}"><svg class="om-icon" style="width:20px;height:20px" aria-hidden="true" viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg><span>Progress</span></button></nav></sc-if><sc-if value="{{ editing }}" hint-placeholder-val="{{ false }}"><div class="ak-veil"><form class="ak-dialog" role="dialog" aria-modal="true" aria-labelledby="e-title" onSubmit="{{ saveEdit }}" onKeyDown="{{ editKeys }}"><h2 id="e-title">{{ editTitle }}</h2><div class="om-field"><label for="e-front">Front</label><input class="om-input" id="e-front" value="{{ edit.f }}" onChange="{{ setEF }}" ref="{{ editRef }}" autocomplete="off"></div><div class="om-field"><label for="e-back">Back</label><textarea class="om-input" id="e-back" value="{{ edit.b }}" onChange="{{ setEB }}" rows="3"></textarea></div><sc-if value="{{ editLong }}" hint-placeholder-val="{{ false }}"><p class="ak-hint" data-tone="amber"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></svg>Long answers are hard to remember. Try one fact.</p></sc-if><div class="om-field"><label for="e-hint">Hint, shown with the front</label><input class="om-input" id="e-hint" value="{{ edit.h }}" onChange="{{ setEH }}" placeholder="Optional"></div><div class="ak-foot"><button type="submit" class="om-btn om-primary" disabled="{{ cannotSave }}">Save card</button><button type="button" class="om-btn " onClick="{{ cancelEdit }}">Cancel</button></div></form></div></sc-if></div></div>
+</script>
+
+<!-- The sample data and the behaviour of every control. -->
+<script>
+const DECKS = [
+  { id: 'ja', name: 'Japanese Core 2000', size: 1940, last: 'yesterday', due: [28, 5, 8], stages: [520, 360, 1060], pace: 8, recall: 90 },
+  { id: 'an', name: 'Human anatomy', size: 862, last: 'yesterday', due: [17, 2, 2], stages: [171, 190, 501], pace: 2, recall: 87 },
+  { id: 'ca', name: 'World capitals', size: 197, last: 'on Saturday', due: [9, 1, 0], stages: [0, 22, 175], pace: 0, recall: 97 },
+  { id: 'es', name: 'Spanish verbs', size: 640, last: 'yesterday', due: [7, 1, 2], stages: [50, 108, 482], pace: 2, recall: 95 },
+  { id: 'mu', name: 'Music theory', size: 214, last: 'yesterday', due: [2, 0, 0], stages: [0, 20, 194], pace: 0, recall: 98 }
+];
+const CARDS = {
+  ja: [
+    ['記憶', 'memory', 'きおく', 'kioku · noun', '記憶に残る一日だった。', 'It was a day to remember.'],
+    ['約束', 'promise', 'やくそく', 'yakusoku · noun', '約束を守ってください。', 'Please keep your promise.'],
+    ['曖昧', 'vague', 'あいまい', 'aimai · adjective', '曖昧な返事をした。', 'I gave a vague answer.'],
+    ['経験', 'experience', 'けいけん', 'keiken · noun', 'いい経験になりました。', 'It was a good experience.'],
+    ['景色', 'scenery', 'けしき', 'keshiki · noun', '窓からの景色がきれいです。', 'The view from the window is lovely.'],
+    ['習慣', 'habit', 'しゅうかん', 'shūkan · noun', '早起きは良い習慣です。', 'Getting up early is a good habit.'],
+    ['準備', 'preparation', 'じゅんび', 'junbi · noun', '準備ができました。', 'I am ready.']
+  ],
+  an: [
+    ['Patella', 'The kneecap', '', 'bone', 'It slides in a groove at the end of the thigh bone.', ''],
+    ['Brachial plexus', 'The network of nerves from the lower neck to the arm. It carries the signals for movement and feeling in the shoulder, arm and hand.', '', 'nerves', 'It starts from five roots, C5 to T1.', ''],
+    ['Diaphragm', 'The main muscle for breathing in', '', 'muscle', 'It flattens when you breathe in.', ''],
+    ['Ulna', 'The forearm bone on the little finger side', '', 'bone', 'Its upper end is the point of your elbow.', '']
+  ],
+  ca: [
+    ['Canberra', 'Capital of Australia', '', 'Not Sydney, not Melbourne', 'Chosen in 1908 as a compromise between the two.', ''],
+    ['Ottawa', 'Capital of Canada', '', 'Not Toronto', 'It sits on the border between Ontario and Quebec.', ''],
+    ['Ankara', 'Capital of Turkey', '', 'Not Istanbul', 'It became the capital in 1923.', '']
+  ],
+  es: [
+    ['madrugar', 'to get up early', '', 'verb · regular, -ar', 'Mañana toca madrugar.', 'Early start tomorrow.'],
+    ['estrenar', 'to use or wear for the first time', '', 'verb · regular, -ar', 'Hoy estreno zapatos.', 'I am wearing new shoes today.'],
+    ['acordarse', 'to remember', '', 'verb · o to ue', 'No me acuerdo de su nombre.', 'I don’t remember her name.']
+  ],
+  mu: [
+    ['Perfect fifth', 'Seven semitones', '', 'interval', 'C up to G is a perfect fifth.', ''],
+    ['Relative minor of C major', 'A minor', '', 'key', 'Both keys have no sharps or flats.', '']
+  ]
+};
+const LANG = { ja: 'ja', es: 'es' };
+// Cards forgotten five times or more, with their last ten answers.
+const SLIPS = { 'ja-2': 7, 'an-1': 5 }, BEFORE = { 'ja-2': [2, 0, 1, 0, 2, 0, 0, 1, 0, 0], 'an-1': [2, 0, 2, 1, 0, 0, 2, 1, 0, 2] };
+const LOAD = [84, 61, 52, 70, 44, 39, 58, 47, 33, 41, 29, 36, 45, 31, 22, 38, 27, 30, 19, 26, 34, 21, 17, 28, 20, 15, 23, 18, 12, 16];
+const TONES = ['red', 'amber', 'blue', 'green'], NAMES = ['Again', 'Hard', 'Good', 'Easy'];
+const WAITS = { n: ['1 min', '10 min', '1 day', '4 days'], l: ['10 min', '1 day', '3 days', '7 days'] };
+const num = (n) => n.toLocaleString('en-US');
+const many = (n, word) => num(n) + ' ' + word + (n === 1 ? '' : 's');
+const minutes = (n) => 'about ' + many(Math.max(1, Math.round(n * 11 / 84)), 'minute');
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      screen: 'today', theme: '', run: 'all', open: false, picked: null, slip: 'ja-2', slipOpen: false, slipDraft: null, kept: {}, queue: this.fill(), past: [], from: 0,
+      edits: {}, aside: {}, deck: 'ja', deckOpen: false, find: '', pace: {}, edit: null,
+      draft: { deck: 'ja', f: '', b: '', eg: '', both: true }, swapped: false, added: [], addedNote: false
+    };
+    this.begin(props.start || 'today');
+  }
+  componentWillUnmount() { clearTimeout(this.wait); }
+
+  // Every card due today, decks mixed evenly.
+  fill() {
+    const all = [];
+    DECKS.forEach((d) => {
+      // The sample repeats a few cards, but never one that keeps slipping.
+      const ids = CARDS[d.id].map((_, k) => d.id + '-' + k), again = ids.filter((id) => !SLIPS[id]);
+      const kinds = [...Array(d.due[0]).fill('r'), ...Array(d.due[1]).fill('l'), ...Array(d.due[2]).fill('n')], t = kinds.length;
+      kinds.forEach((kind, k) => { all.push({ id: d.id + k, deck: d.id, kind, card: k < ids.length ? ids[k] : again[(k - ids.length) % again.length], at: (k + .5) / t }); });
+    });
+    return all.sort((a, b) => a.at - b.at);
+  }
+  // Opens a board part way through, by giving real answers.
+  begin(start) {
+    const s = this.state, plan = [2, 2, 1, 3, 2, 2, 0, 2, 2, 1, 2, 3, 2, 2, 2, 0, 3, 2, 1, 2, 2, 2, 3];
+    const run = (many) => { for (let k = 0; k < many && s.queue.length; k++) this.step(s, s.queue[0], s.queue[0].again ? 2 : plan[(k * 7 + 3) % plan.length]); };
+    if (start === 'study') { run(22); const at = s.queue.findIndex((q) => q.card === 'ja-0'); s.queue.unshift(...s.queue.splice(at, 1)); s.screen = 'study'; s.open = true; }
+    else if (start === 'slip' || start === 'slip-card') { s.screen = 'slips'; if (start === 'slip-card') { s.slip = 'an-1'; s.slipOpen = true; } }
+    else if (start === 'done') { run(200); s.screen = 'done'; }
+    else { s.screen = start; if (start === 'add') s.draft = { deck: 'ja', f: '緊張', b: 'nervousness, tension', eg: '緊張しています。', both: true }; if (start === 'decks') s.deckOpen = false; }
+  }
+  // One answer: the card leaves the list, or goes to its end if it was forgotten.
+  step(s, item, n) {
+    s.past = [...s.past, { item, n }];
+    s.queue = s.queue.filter((q) => q.id !== item.id);
+    if (n === 0) s.queue = [...s.queue, { ...item, kind: 'l', again: true }];
+  }
+  card(id) {
+    const extra = this.state.added.find((a) => a.id === id);
+    const [deck, k] = id.split('-'), [f, b, kana, sub, eg, en] = extra ? [extra.f, extra.b, '', '', extra.eg, ''] : CARDS[deck][k], e = this.state.edits[id] || {};
+    const card = { id, deck, deckName: DECKS.find((d) => d.id === deck).name, lang: LANG[deck] || 'en', kana, sub, eg, en, h: '', f, b, ...e };
+    const size = Math.max(card.f.length * (card.lang === 'ja' ? 2.2 : 1), card.b.length / 5);
+    card.long = card.b.length > 60 ? 'text' : size > 12 ? 'words' : card.lang === 'ja' ? 'sign' : 'word';
+    return card;
+  }
+  due(queue) { return queue.filter((q) => !this.state.aside[q.card]); }
+  mine(queue) { return this.due(queue).filter((q) => this.state.run === 'all' || q.deck === this.state.run); }
+  lapses(id) { return (SLIPS[id] || 0) + this.state.past.filter((p) => p.item.card === id && p.n === 0).length; }
+  times(item, card) {
+    if (item.kind !== 'r') return WAITS[item.kind];
+    const good = 8 + (Number(item.id.slice(2)) * 7) % 23, first = card.id === 'ja-0';
+    return first ? ['10 min', '3 days', '8 days', '21 days'] : ['10 min', Math.round(good * .4) + ' days', good + ' days', Math.round(good * 2.4) + ' days'];
+  }
+
+  go(screen) { clearTimeout(this.wait); this.setState({ screen, deckOpen: false, slipOpen: false, slipDraft: null, picked: null, open: false, addedNote: false }); }
+  start(run) {
+    const queue = this.due(this.state.queue).filter((q) => run === 'all' || q.deck === run);
+    if (!queue.length) return;
+    this.moveFocus = true;
+    this.setState({ screen: 'study', run, open: false, picked: null, from: this.state.past.length });
+  }
+  show() { this.moveFocus = true; this.setState({ open: true }); }
+  // The pressed answer shows for a moment, then the next card comes. Focus follows.
+  answer(n) {
+    const s = this.state; if (s.picked !== null) return;
+    const item = this.mine(s.queue)[0];
+    this.setState({ picked: n });
+    this.wait = setTimeout(() => {
+      this.moveFocus = true;
+      this.next(item, n);
+    }, 380);
+  }
+  next(item, n) {
+    const s = { queue: this.state.queue, past: this.state.past }; this.step(s, item, n); this.moveFocus = true;
+    const over = !this.mine(s.queue).length;
+    this.setState({ ...s, picked: null, open: false, screen: over ? 'done' : 'study' });
+  }
+  undo() {
+    const s = this.state; if (s.picked !== null) return;
+    this.moveFocus = true;
+    const p = s.past[s.past.length - 1]; if (!p) return;
+    this.setState({ past: s.past.slice(0, -1), queue: [p.item, ...s.queue.filter((q) => q.id !== p.item.id)], open: true, from: Math.min(s.from, s.past.length - 1), run: s.run === 'all' || s.run === p.item.deck ? s.run : 'all' });
+  }
+  takeFocus(el) { if (el && this.moveFocus) { this.moveFocus = false; el.focus({ preventScroll: true }); } }
+  studyKeys(e) { const n = '1234'.indexOf(e.key); if (n >= 0 && e.key && this.state.open) { e.preventDefault(); this.answer(n); } }
+  homeKeys(e) { if (e.key === ' ' && e.target === e.currentTarget && this.state.screen === 'today') { e.preventDefault(); this.start('all'); } }
+
+  // Editing is the same small window everywhere: from study, a deck or Progress.
+  edit(id) { const c = this.card(id); this.back = typeof document === 'undefined' ? null : document.activeElement; this.moveEdit = true; this.setState({ edit: { id, f: c.f, b: c.b, h: c.h } }); }
+  closeEdit() { this.setState({ edit: null }); const b = this.back; setTimeout(() => b && b.isConnected && b.focus({ preventScroll: true }), 0); }
+  saveEdit(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const d = this.state.edit; if (!d.f.trim() || !d.b.trim()) return;
+    this.setState({ edits: { ...this.state.edits, [d.id]: { f: d.f.trim(), b: d.b.trim(), h: d.h.trim() } } });
+    this.closeEdit();
+  }
+  editKeys(e) {
+    if (e.key === 'Escape') { e.stopPropagation(); this.closeEdit(); return; }
+    if (e.key !== 'Tab') return;
+    const all = [...e.currentTarget.querySelectorAll('input, textarea, button:not(:disabled)')], first = all[0], last = all[all.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+  // Slipping cards wait in their own section. Studying is never interrupted for them.
+  settled(id) { const s = this.state; return s.aside[id] ? 'Set aside' : s.edits[id] ? 'Rewritten' : s.kept[id] === this.lapses(id) ? 'Left as it is' : ''; }
+  pickSlip(id) { this.setState({ slip: id, slipOpen: true, slipDraft: null }); }
+  settle(id, change) {
+    this.moveSlip = true;
+    const after = Object.keys(SLIPS).filter((x) => x !== id && !this.settled(x))[0];
+    this.setState({ ...change, slip: after || id, slipOpen: false, slipDraft: null });
+  }
+  unsettle(id) { const drop = (o) => { const c = { ...o }; delete c[id]; return c; }, s = this.state; this.moveSlip = true; this.setState({ aside: drop(s.aside), edits: drop(s.edits), kept: drop(s.kept), slip: id, slipDraft: null }); }
+  addCard() {
+    const d = this.state.draft; if (!d.f.trim() || !d.b.trim()) return;
+    this.toFront = true;
+    this.setState({ added: [...this.state.added, { id: d.deck + '-new' + this.state.added.length, ...d }], addedNote: true, swapped: false, draft: { ...d, f: '', b: '', eg: '' } });
+  }
+  // Fast entry: Enter on Front goes to Back, Enter on Back adds. Shift Enter makes a new line. Enter that finishes Japanese input is left alone.
+  addKeys(e) {
+    if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+    const t = e.target, tag = t.tagName;
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA') return;
+    if (e.shiftKey && tag === 'TEXTAREA') return;
+    e.preventDefault();
+    if (!(e.metaKey || e.ctrlKey) && t.id === 'a-front' && !this.state.draft.b.trim()) { const b = e.currentTarget.querySelector('#a-back'); if (b) b.focus(); return; }
+    this.addCard();
+  }
+  unadd() { const a = this.state.added, d = a[a.length - 1]; this.toFront = true; this.setState({ added: a.slice(0, -1), addedNote: false, draft: { deck: d.deck, f: d.f, b: d.b, eg: d.eg, both: d.both } }); }
+
+  renderVals() {
+    const s = this.state, theme = s.theme || this.props.theme || 'light', queue = this.due(s.queue), left = queue.length, finished = 84 - s.queue.length, plan84 = finished + left;
+    const set = (key) => (e) => this.setState({ draft: { ...s.draft, [key]: e.target.value }, addedNote: false }), setE = (key) => (e) => this.setState({ edit: { ...s.edit, [key]: e.target.value } });
+    const count = (queue) => ['r', 'l', 'n'].map((k) => queue.filter((q) => q.kind === k).length);
+    const parts = (c) => [['blue', c[0]], ['amber', c[1]], ['green', c[2]]].filter((p) => p[1]).map(([tone, v]) => ({ tone, v }));
+    const made = (id) => s.added.filter((a) => a.deck === id).reduce((n, a) => n + (a.both ? 2 : 1), 0);
+    const c = count(queue), screens = ['today', 'decks', 'add', 'slips', 'progress', 'study', 'done'];
+    const out = {
+      theme, screen: s.screen, isLight: theme === 'light', isDark: theme === 'dark', themeLabel: theme === 'light' ? 'Use the dark theme' : 'Use the light theme',
+      flip: () => this.setState({ theme: theme === 'light' ? 'dark' : 'light' }), hasTop: s.screen !== 'study', homeKeys: (e) => this.homeKeys(e),
+      is: Object.fromEntries(screens.map((k) => [k, s.screen === k])), to: Object.fromEntries(screens.map((k) => [k, () => this.go(k)])),
+      at: Object.fromEntries(screens.map((k) => [k, s.screen === k || (k === 'today' && s.screen === 'done') ? 'page' : undefined]))
+    };
+    // Today
+    const streak = left ? 23 : 24;
+    Object.assign(out, {
+      headline: left && !finished ? many(left, 'card') + ' today' : left ? many(left, 'card') + ' left today' : 'Done for today', streak,
+      lead: left ? 'About ' + minutes(left).slice(6) : 'Tomorrow has 61 cards, about 8 minutes.', hasCards: left > 0, noCards: !left,
+      startLabel: !finished ? 'Start review' : 'Continue review', startAll: () => this.start('all'),
+      plan: [...(finished ? [{ tone: 'neutral', done: '', v: finished }] : []), ...parts(c)],
+      kinds: (left ? [['blue', c[0], 'to review'], ['amber', c[1], 'learning'], ['green', c[2], 'new']] : [['neutral', finished, 'finished', '']]).map(([tone, v, label, done]) => ({ tone, v, label, done })),
+      decks: DECKS.map((d) => { const q = queue.filter((x) => x.deck === d.id), n = q.length; return {
+        name: d.name, size: num(d.size + made(d.id)), parts: parts(count(q)), none: !n, leftText: n ? String(n) : 'Done', todayWord: n ? 'today' : '',
+        w: n ? Math.max(9, n / 41 * 100) + '%' : '0%', study: () => this.start(d.id), studyLabel: n ? 'Study ' + d.name + ', ' + many(n, 'card') : d.name + ', done for today',
+        current: d.id === s.deck ? 'true' : undefined, open: () => this.setState({ deck: d.id, deckOpen: true, find: '' }) }; }),
+      loadLabel: 'Cards due over the next 30 days. Today has the most, ' + left + '. Tomorrow has 61.',
+      weeks: [0, 1, 2, 3, 4].map((w) => ({ label: new Date(Date.UTC(2026, 11, 28 + w * 7)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }), days: LOAD.slice(w * 7, w * 7 + 7).map((v, k) => {
+        const i = w * 7 + k, n = i ? v : left; return { n, now: i ? undefined : '', h: Math.max(3, n / 84 * 100) + '%', side: i < 4 ? 'start' : i > 25 ? 'end' : 'mid', date: i === 0 ? 'left today' : i === 1 ? 'tomorrow' : new Date(Date.UTC(2026, 11, 28 + i)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) }; }) }))
+    });
+    // Decks
+    const deck = DECKS.find((d) => d.id === s.deck), dl = queue.filter((q) => q.deck === s.deck).length, pace = s.pace[s.deck] === undefined ? deck.pace : s.pace[s.deck], fresh = deck.stages[0] + made(deck.id);
+    const ids = [...s.added.filter((a) => a.deck === s.deck).map((a) => a.id).reverse(), ...CARDS[s.deck].map((_, k) => s.deck + '-' + k)];
+    const word = s.find.trim().toLowerCase(), list = ids.map((id) => this.card(id)).filter((x) => !word || (x.f + ' ' + x.b + ' ' + x.kana + ' ' + x.sub).toLowerCase().includes(word));
+    const setPace = (n) => this.setState({ pace: { ...s.pace, [s.deck]: n } });
+    Object.assign(out, {
+      deckOpen: String(s.deckOpen), closeDeck: () => this.setState({ deckOpen: false }), deck: { name: deck.name, size: num(deck.size + made(deck.id)), last: s.past.some((p) => p.item.deck === s.deck) ? 'today' : deck.last },
+      deckHas: dl > 0, deckDone: !dl, deckStudy: 'Study ' + many(dl, 'card'), deckGo: () => this.start(s.deck),
+      stages: [['none', fresh, 'not started', 0], ['grow', deck.stages[1], 'growing', 1], ['know', deck.stages[2], 'known well', 3]].map(([key, v, label, mark]) => ({ key, v, n: num(v), label, mark })),
+      pace, paceMin: pace < 1, paceMax: pace > 29, paceDown: () => setPace(pace - 1), paceUp: () => setPace(pace + 1),
+      paceNote: !fresh ? 'You have started every card in this deck.' : !pace ? 'No new cards for now. Reviews go on.' : 'You will have started them all in ' + (Math.ceil(fresh / pace) > 60 ? 'about ' + Math.round(fresh / pace / 30.4) + ' months.' : many(Math.ceil(fresh / pace), 'day') + '.'),
+      find: s.find, setFind: (e) => this.setState({ find: e.target.value }), noFind: !list.length,
+      cards: list.map((x) => { const q = s.queue.find((i) => i.card === x.id), isNew = x.id.includes('new'); return { ...x, next: s.aside[x.id] ? 'Set aside' : isNew ? 'New' : q ? 'Today' : 'Tomorrow', away: s.aside[x.id] ? '' : undefined, edit: () => this.edit(x.id), editLabel: 'Edit ' + x.f }; })
+    });
+    // Add
+    const d = s.draft, f = d.f.trim(), b = d.b.trim(), dupe = f && Object.keys(CARDS).find((k) => CARDS[k].some((x) => x[0].toLowerCase() === f.toLowerCase())), sides = s.swapped && d.both ? [b, f] : [f, b];
+    const lang = /[\u3040-\u9fff]/.test(f) ? 'ja' : 'en', total = 6 + s.added.reduce((n, a) => n + (a.both ? 2 : 1), 0), lastAdd = s.added[s.added.length - 1];
+    Object.assign(out, {
+      draft: d, setDeck: set('deck'), setF: set('f'), setB: set('b'), setEg: set('eg'), deckNames: DECKS.map((x) => ({ id: x.id, name: x.name })),
+      oneWay: () => this.setState({ draft: { ...d, both: false }, swapped: false }), bothWays: () => this.setState({ draft: { ...d, both: true } }), isOne: String(!d.both), isBoth: String(d.both), bothOn: d.both,
+      dupe: Boolean(dupe), dupeDeck: dupe ? DECKS.find((x) => x.id === dupe).name : '', long: b.length > 110, cannotAdd: !f || !b, addLabel: d.both ? 'Add 2 cards' : 'Add card', addCard: () => this.addCard(),
+      addedText: s.addedNote && lastAdd ? '“' + lastAdd.f.trim() + '” added. ' + total + ' today.' : total + ' cards added today', canUnadd: Boolean(s.addedNote && lastAdd), unadd: () => this.unadd(),
+      frontRef: (el) => { if (el && this.toFront) { this.toFront = false; el.focus({ preventScroll: true }); } }, addKeys: (e) => this.addKeys(e),
+      swap: () => this.setState({ swapped: !s.swapped }), sideNote: 'Card ' + (s.swapped ? 2 : 1) + ' of 2',
+      prev: { q: sides[0] || 'Front', a: sides[1] || 'Back', eg: d.eg, lang: s.swapped ? 'en' : lang, lang2: s.swapped ? lang : 'en', long: sides[1].length > 60 || sides[0].length > 40 ? 'text' : lang === 'ja' && !s.swapped && f.length < 5 ? 'sign' : sides[0].length > 12 ? 'words' : 'word' }
+    });
+    // Progress
+    const slipIds = Object.keys(SLIPS), slipping = slipIds.filter((id) => !this.settled(id));
+    Object.assign(out, {
+      hasSlips: slipping.length > 0, slipCount: slipping.length === 1 ? '1 card keeps slipping' : slipping.length + ' cards keep slipping',
+      reach: [['1 day', 214], ['1 week', 486], ['3 weeks', 602], ['2 months', 880], ['6 months', 610], ['1 year or more', 320]].map(([label, n], k) => ({ label, n: num(n), w: n / 880 * 100 + '%', stage: k < 2 ? 'grow' : 'know' })),
+      recall: DECKS.map((x) => ({ name: x.name, v: x.recall + '%', w: x.recall + '%' }))
+    });
+    // Slipping
+    const sid = s.slip, sc = this.card(sid), sd = s.slipDraft || { f: sc.f, b: sc.b, h: sc.h }, setS = (key) => (e) => this.setState({ slipDraft: { ...sd, [key]: e.target.value } });
+    const forgot = (id) => 'Forgotten ' + this.lapses(id) + ' times', hist = [...BEFORE[sid], ...s.past.filter((p) => p.item.card === sid).map((p) => p.n)].slice(-10);
+    const sorted = slipIds.filter((id) => this.settled(id)), same0 = sd.f.trim() === sc.f && sd.b.trim() === sc.b && sd.h.trim() === sc.h;
+    Object.assign(out, {
+      slipOpen: String(s.slipOpen && slipping.length > 0), slipNav: slipping.length ? String(slipping.length) : '', slipLead: slipping.length ? 'A shorter answer or a hint usually helps more than another try.' : 'Nothing is slipping. A card shows up here once you have forgotten it five times.',
+      toFix: slipping.map((id) => { const x = this.card(id); return { f: x.f, lang: x.lang, note: forgot(id), deck: x.deckName, current: id === sid ? 'true' : undefined, open: () => this.pickSlip(id) }; }),
+      hasSorted: sorted.length > 0, sorted: sorted.map((id) => { const x = this.card(id); return { f: x.f, lang: x.lang, how: this.settled(id), undo: () => this.unsettle(id), undoLabel: (s.aside[id] ? 'Bring back ' : 'Undo, ') + x.f, word: s.aside[id] ? 'Bring back' : 'Undo' }; }),
+      slipShown: slipping.length > 0, slipCard: { f: sc.f, lang: sc.lang, deck: sc.deckName, note: forgot(sid) }, slipDraft: sd, setSF: setS('f'), setSB: setS('b'), setSH: setS('h'), slipLong: sd.b.length > 110,
+      history: hist.map((n) => ({ n, tone: TONES[n], word: NAMES[n] })), historyLabel: 'Last ten answers, oldest first: ' + hist.map((n) => NAMES[n]).join(', '),
+      closeSlip: () => this.setState({ slipOpen: false }), cannotFix: same0 || !sd.f.trim() || !sd.b.trim(),
+      slipSave: (e) => { if (e && e.preventDefault) e.preventDefault(); if (same0 || !sd.f.trim() || !sd.b.trim()) return; this.settle(sid, { edits: { ...s.edits, [sid]: { f: sd.f.trim(), b: sd.b.trim(), h: sd.h.trim() } } }); },
+      slipAside: () => this.settle(sid, { aside: { ...s.aside, [sid]: true } }), slipKeep: () => this.settle(sid, { kept: { ...s.kept, [sid]: this.lapses(sid) } }),
+      slipsRef: (el) => { if (el && this.moveSlip) { this.moveSlip = false; el.focus({ preventScroll: true }); } }
+    });
+    // Study
+    const run = this.mine(s.queue), item = run[0] || queue[0] || { id: 'ja0', card: 'ja-0', kind: 'r', deck: 'ja' }, card = this.card(item.card), times = this.times(item, card);
+    const last = s.past[s.past.length - 1], lastCard = last && this.card(last.item.card), rc = count(run), gone = s.past.slice(s.run === 'all' ? 0 : s.from).filter((p) => p.n !== 0).length;
+    const same = last && last.n === 0 && run.length === 1 && run[0].id === last.item.id;
+    Object.assign(out, {
+      card, hasKana: Boolean(card.kana), hasHint: Boolean(card.h), openAttr: String(s.open), hiddenAttr: String(!s.open), runLeft: run.length, runMix: [...(gone ? [{ tone: 'neutral', done: '', v: gone }] : []), ...parts(rc)],
+      showKeys: s.open, showAsk: !s.open, show: () => this.show(), askRef: (el) => this.takeFocus(el), studyKeys: (e) => this.studyKeys(e),
+      cannotUndo: !last, undo: () => this.undo(), undoLabel: last ? 'Undo ' + NAMES[last.n].toLowerCase() : 'Undo', editCard: () => this.edit(item.card),
+      lastText: !last || s.past.length === s.from ? '' : same ? 'This is the last card, so it’s back already.' : '“' + lastCard.f + '” comes back in ' + this.times(last.item, lastCard)[last.n].replace('min', 'minutes').replace(/^1 minutes/, '1 minute') + '.' + (last.n === 0 && SLIPS[last.item.card] && !this.settled(last.item.card) ? ' You’ll find it in Slipping too.' : '')
+    });
+    for (let n = 0; n < 4; n++) out['k' + n] = { time: times[n], go: () => this.answer(n), state: s.picked === null ? 'rest' : s.picked === n ? 'picked' : 'away', ref: n === 2 ? (el) => this.takeFocus(el) : undefined };
+    // End of a session
+    const mineDone = s.past.slice(s.run === 'all' ? 0 : s.from), firsts = [], seen = {};
+    mineDone.forEach((p) => { if (!seen[p.item.id] && !p.item.again) { seen[p.item.id] = true; firsts.push(p); } });
+    const got = firsts.filter((p) => p.n !== 0).length, lost = [...new Set(firsts.filter((p) => p.n === 0).map((p) => p.item.card))], rest = DECKS.map((x) => [x, queue.filter((q) => q.deck === x.id).length]).filter((x) => x[1]).sort((a, b2) => b2[1] - a[1])[0];
+    const label = ['forgotten', 'hard', 'good', 'easy'];
+    Object.assign(out, {
+      doneWhere: 'Monday, 28 December', doneTitle: left && s.run !== 'all' ? DECKS.find((x) => x.id === s.run).name + ' is done' : 'Done for today',
+      doneLead: left ? many(firsts.length, 'card') + ' finished. ' + many(left, 'card') + ' left in your other decks.' : 'All ' + plan84 + ' cards, in 12 minutes. That makes ' + streak + ' days in a row.',
+      firstTry: 'You remembered ' + got + ' of ' + firsts.length + ' first time', plantSize: firsts.length > 40 ? 'many' : 'few', plantLabel: label.map((w, n) => firsts.filter((p) => p.n === n).length + ' ' + w).join(', '),
+      plants: firsts.map((p, i) => { const x = this.card(p.item.card); return { n: p.n, tone: TONES[p.n], f: x.f, lang: x.lang, word: NAMES[p.n], side: 'mid' }; }),
+      tally: label.map((w, n) => ({ n, tone: TONES[n], label: w, v: firsts.filter((p) => p.n === n).length })),
+      hasMissed: lost.length > 0, missed: lost.slice(0, 4).map((id) => { const x = this.card(id); return { f: x.f, b: x.b, lang: x.lang }; }),
+      nextTitle: rest ? 'Next: ' + rest[0].name : 'Tomorrow: 61 cards', nextText: rest ? many(rest[1], 'card') + ', ' + minutes(rest[1]) + '.' : 'About 8 minutes. The cards you forgot today come first.',
+      hasNext: Boolean(rest), nextLabel: rest ? 'Study ' + rest[0].name : '', nextGo: () => rest && this.start(rest[0].id)
+    });
+    // Edit window
+    const e = s.edit;
+    Object.assign(out, { editing: Boolean(e), edit: e || { f: '', b: '', h: '' }, editTitle: 'Edit card', setEF: setE('f'), setEB: setE('b'), setEH: setE('h'), editLong: Boolean(e && e.b.length > 110), cannotSave: !e || !e.f.trim() || !e.b.trim(),
+      saveEdit: (ev) => this.saveEdit(ev), cancelEdit: () => this.closeEdit(), editKeys: (ev) => this.editKeys(ev), editRef: (el) => { if (el && this.moveEdit) { this.moveEdit = false; el.focus({ preventScroll: true }); } } });
+    return out;
+  }
+}
+start(Component);
+</script>
+</body>
+</html>
