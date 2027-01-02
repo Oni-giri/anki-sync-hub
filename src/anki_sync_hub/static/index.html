@@ -1,202 +1,347 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="grove-light">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="dark light">
     <title>Anki Sync Hub</title>
     <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="/assets/styles.css">
-    <script src="/assets/app.js" defer></script>
+    <script src="/assets/omakase/js/omakase.js"></script>
+    <script src="/assets/theme.js"></script>
+    <link rel="stylesheet" href="/assets/omakase/css/omakase.css">
+    <link rel="stylesheet" href="/assets/hub.css">
+    <script src="/assets/hub.js" defer></script>
   </head>
-  <body>
-    <main class="shell">
-      <header class="masthead">
-        <div class="brand-lockup">
-          <img class="mark" src="/assets/icon.svg" alt="">
-          <div>
-            <p class="eyebrow">Infrastructure / Learning systems</p>
-            <h1>Anki Sync Hub</h1>
-            <p class="descriptor">Private synchronization control plane</p>
-          </div>
-        </div>
-        <div class="status-block">
-          <span class="status-label">System state</span>
-          <span id="service-pill" class="pill neutral">Connecting</span>
-        </div>
-      </header>
+  <body class="om-app om-workspace" data-density="compact">
+    <p id="live" class="om-sr-only" role="status"></p>
 
-      <section id="setup-view" class="card auth-card hidden">
-        <p class="panel-index">01 / Initialize</p>
-        <p class="step">First run</p>
-        <h2>Create the owner account</h2>
-        <p class="lede">This protects server configuration. Your sync accounts are created next.</p>
-        <form id="setup-form" class="form-stack">
-          <label><span>Owner username</span><input name="username" autocomplete="username" required></label>
-          <label><span>Password</span><input name="password" type="password" minlength="12" autocomplete="new-password" required><small>Minimum 12 characters</small></label>
-          <button type="submit">Initialize server <span aria-hidden="true">↗</span></button>
+    <main id="setup-view" class="hub-center" hidden>
+      <div class="hub-brand om-heading"><img src="/assets/icon.svg" alt="">Anki Sync Hub</div>
+      <section class="om-card">
+        <form id="setup-form" class="om-card-body hub-form" novalidate>
+          <div class="hub-heading">
+            <h1 class="om-title">Create the owner account</h1>
+            <p class="om-muted">You use it to sign in here. Accounts for Anki come next.</p>
+          </div>
+          <label class="om-field">
+            <span class="om-label">Username</span>
+            <input class="om-input" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="128" aria-describedby="setup-username-error">
+            <span id="setup-username-error" class="om-error" hidden></span>
+          </label>
+          <label class="om-field">
+            <span class="om-label">Password</span>
+            <input class="om-input" name="password" type="password" autocomplete="new-password" aria-describedby="setup-password-hint setup-password-error">
+            <span id="setup-password-hint" class="om-hint">At least 12 characters</span>
+            <span id="setup-password-error" class="om-error" hidden></span>
+          </label>
+          <p class="om-notice form-error" data-tone="red" role="alert" hidden></p>
+          <button class="om-btn om-primary" type="submit">Create owner account</button>
         </form>
       </section>
-
-      <section id="login-view" class="card auth-card hidden compact">
-        <p class="panel-index">01 / Access</p>
-        <p class="step">Administration</p>
-        <h2>Sign in</h2>
-        <p class="lede">Use the administrator credentials shown in Umbrel's app details.</p>
-        <form id="login-form" class="form-stack">
-          <label><span>Username</span><input name="username" autocomplete="username" placeholder="admin" required></label>
-          <label><span>Password</span><input name="password" type="password" autocomplete="current-password" required></label>
-          <button type="submit">Sign in <span aria-hidden="true">→</span></button>
-        </form>
-      </section>
-
-      <section id="dashboard-view" class="hidden">
-        <div class="grid metrics">
-          <article class="card metric"><small>01</small><span>Sync engine</span><strong id="sync-state">Unknown</strong></article>
-          <article class="card metric"><small>02</small><span>Accounts</span><strong id="user-count">0</strong></article>
-          <article class="card metric"><small>03</small><span>Sync storage</span><strong id="sync-storage">0 B</strong></article>
-          <article class="card metric"><small>04</small><span>Requests</span><strong id="request-count">0</strong></article>
-        </div>
-
-        <div class="grid workspace">
-          <section class="card">
-            <p class="panel-index">02 / Synchronization</p>
-            <div class="section-heading">
-              <div><p class="step">Anki clients</p><h2>Sync accounts</h2></div>
-              <button id="refresh-button" class="secondary" type="button">Refresh <span aria-hidden="true">↻</span></button>
-            </div>
-            <p class="muted">Use this server address in Anki:</p>
-            <div class="copy-row"><code id="server-url"></code><button id="copy-url" class="secondary" type="button">Copy <span aria-hidden="true">□</span></button></div>
-            <div id="users" class="user-list"></div>
-          </section>
-
-          <aside class="card">
-            <p class="panel-index">03 / Provision</p>
-            <p class="step">New account</p>
-            <h2>Add a sync user</h2>
-            <form id="sync-user-form" class="form-stack">
-              <label><span>Sync username</span><input name="username" placeholder="name@example.com" required></label>
-              <label><span>Sync password</span><input name="password" type="password" minlength="12" autocomplete="new-password" required><small>Minimum 12 characters</small></label>
-              <p id="sync-user-message" class="form-message" role="status" aria-live="polite"></p>
-              <button type="submit">Create account <span aria-hidden="true">＋</span></button>
-            </form>
-            <hr>
-            <p class="safety"><strong>Network safety</strong><br>This service is intended for your local network or Tailscale. Do not expose plain HTTP directly to the internet.</p>
-          </aside>
-        </div>
-
-        <section class="card mcp-card">
-          <p class="panel-index">04 / Automation</p>
-          <div class="section-heading mcp-heading">
-            <div>
-              <p class="step">AI access</p>
-              <h2>API &amp; MCP tokens</h2>
-              <p>Create one scoped token for a REST client or AI agent. The full token is shown once.</p>
-            </div>
-          </div>
-          <form id="mcp-token-form" class="token-form">
-            <label class="token-account"><span>Sync account</span><select id="token-user" name="sync_user_id" required></select></label>
-            <label class="token-name"><span>Token name</span><input name="name" placeholder="My local agent" required></label>
-            <div class="token-scopes">
-              <label class="check"><input name="write" type="checkbox" checked><span>Allow writes</span></label>
-              <label class="check"><input name="destructive" type="checkbox"><span>Allow deletions</span></label>
-            </div>
-            <div class="token-actions">
-              <button id="open-mcp-guide" class="secondary" type="button">Connection guide <span aria-hidden="true">→</span></button>
-              <button class="token-submit" type="submit">Create token <span aria-hidden="true">＋</span></button>
-            </div>
-          </form>
-          <div id="token-result" class="token-result hidden"></div>
-          <div id="tokens" class="user-list"></div>
-        </section>
-        <div class="dashboard-footer">
-          <span>Local-first / Umbrel-ready / API + MCP</span>
-          <button id="logout-button" class="text-button" type="button">Sign out <span aria-hidden="true">→</span></button>
-        </div>
-      </section>
-
-      <p id="message" role="status" aria-live="polite"></p>
     </main>
 
-    <dialog id="mcp-guide" class="drawer" aria-labelledby="mcp-guide-title">
-      <div class="drawer-shell">
-        <header class="drawer-header">
-          <div>
-            <p class="panel-index">API + MCP / Connection</p>
-            <h2 id="mcp-guide-title">Connect a client</h2>
+    <main id="login-view" class="hub-center" hidden>
+      <div class="hub-brand om-heading"><img src="/assets/icon.svg" alt="">Anki Sync Hub</div>
+      <section class="om-card">
+        <form id="login-form" class="om-card-body hub-form" novalidate>
+          <div class="hub-heading">
+            <h1 class="om-title">Sign in</h1>
+            <p class="om-muted">On Umbrel, the username and password are in the app’s details.</p>
           </div>
-          <button id="close-mcp-guide" class="secondary" type="button" aria-label="Close connection guide">Close <span aria-hidden="true">×</span></button>
+          <label class="om-field">
+            <span class="om-label">Username</span>
+            <input class="om-input" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="128" aria-describedby="login-username-error">
+            <span id="login-username-error" class="om-error" hidden></span>
+          </label>
+          <label class="om-field">
+            <span class="om-label">Password</span>
+            <input class="om-input" name="password" type="password" autocomplete="current-password" aria-describedby="login-password-error">
+            <span id="login-password-error" class="om-error" hidden></span>
+          </label>
+          <p class="om-notice form-error" data-tone="red" role="alert" hidden></p>
+          <button class="om-btn om-primary" type="submit">Sign in</button>
+        </form>
+      </section>
+    </main>
+
+    <main id="offline-view" class="hub-center" hidden>
+      <div class="om-empty">
+        <span class="om-tile" data-icon="server"></span>
+        <h1 class="om-heading">Can’t load Anki Sync Hub</h1>
+        <p id="offline-message"></p>
+        <button id="retry-button" class="om-btn" type="button">Try again</button>
+      </div>
+    </main>
+
+    <div id="dashboard-view" class="om-shell" hidden>
+      <main class="om-main hub-main">
+        <header class="om-topbar">
+          <div class="hub-brand om-heading"><img src="/assets/icon.svg" alt="">Anki Sync Hub</div>
+          <div class="hub-actions">
+            <button class="om-btn om-ghost" type="button" data-open-guide aria-label="Connect a client"><span data-icon="book-open"></span><span class="om-topbar-text">Connect a client</span></button>
+            <button id="logout-button" class="om-btn om-ghost" type="button" aria-label="Sign out"><span data-icon="log-out"></span><span class="om-topbar-text">Sign out</span></button>
+          </div>
         </header>
-        <p id="mcp-guide-message" class="form-message" role="status" aria-live="polite"></p>
 
-        <ol class="guide-steps">
-          <li><strong>Create a sync account</strong><span>The agent works on the collection belonging to the selected sync account.</span></li>
-          <li><strong>Create an access token</strong><span>Select the account, name the client, choose write access, and copy the token when it appears.</span></li>
-          <li><strong>Choose REST or MCP</strong><span>Use the REST API from scripts and apps, or add the Streamable HTTP endpoint to an MCP-compatible AI client.</span></li>
-        </ol>
+        <div class="om-content">
+          <section class="hub-connect" aria-labelledby="server-title">
+            <div class="om-between">
+              <h1 id="server-title" class="om-title">Sync server</h1>
+              <span id="sync-state" class="om-badge" data-tone="neutral">Unknown</span>
+            </div>
+            <p id="sync-help" class="om-notice" hidden></p>
+            <p class="om-muted">In Anki, open Preferences, then Syncing, and enter this address under “Self-hosted sync server”.</p>
+            <div class="hub-copy"><code id="server-url"></code><button class="om-btn hub-copy-button" type="button" data-copy="server-url" aria-label="Copy server address">Copy</button></div>
+          </section>
 
-        <section class="connection-section" aria-labelledby="connection-details-title">
-          <p id="connection-details-title" class="step">Connection details</p>
-          <p class="connection-label">Streamable HTTP endpoint</p>
-          <div class="copy-row drawer-copy-row"><code id="mcp-endpoint"></code><button id="copy-mcp-endpoint" class="secondary" type="button" aria-label="Copy MCP endpoint">Copy <span aria-hidden="true">□</span></button></div>
-          <p class="connection-label">Authorization header</p>
-          <div class="copy-row drawer-copy-row"><code id="mcp-auth-header">Bearer YOUR_TOKEN</code><button id="copy-mcp-header" class="secondary" type="button" aria-label="Copy authorization header">Copy <span aria-hidden="true">□</span></button></div>
-          <p class="drawer-note">Header name: <code>Authorization</code>. Header value: the text above. Keep the <code>Bearer</code> prefix and replace <code>YOUR_TOKEN</code>.</p>
+          <section class="om-metrics" aria-label="Totals">
+            <article class="om-card om-metric">
+              <div class="om-metric-label"><span class="om-mark" data-icon="users"></span><span class="om-grow">Accounts</span></div>
+              <div id="user-count" class="om-value">0</div>
+              <div id="user-count-note" class="om-meta"></div>
+            </article>
+            <article class="om-card om-metric">
+              <div class="om-metric-label"><span class="om-mark" data-icon="hard-drive"></span><span class="om-grow">Sync storage</span></div>
+              <div id="sync-storage" class="om-value">0 B</div>
+              <div class="om-meta">Collections and media</div>
+            </article>
+            <article class="om-card om-metric">
+              <div class="om-metric-label"><span class="om-mark" data-icon="activity"></span><span class="om-grow">Requests</span></div>
+              <div id="request-count" class="om-value">0</div>
+              <div class="om-meta">From Anki, the REST API, and MCP</div>
+            </article>
+          </section>
+
+          <div class="hub-lists">
+            <section class="om-card hub-section" aria-labelledby="users-title">
+              <div class="om-card-head">
+                <h2 id="users-title" class="om-heading">Sync accounts</h2>
+                <button id="add-user" class="om-btn om-primary" type="button" data-open-user><span data-icon="plus"></span>Add account</button>
+              </div>
+              <div class="om-card-body">
+                <div id="users-empty" class="om-empty" hidden>
+                  <span class="om-tile" data-icon="user-plus"></span>
+                  <h3 class="om-heading">No sync accounts yet</h3>
+                  <p>Anki signs in with a sync account. Add the first one to start the server.</p>
+                  <button class="om-btn om-primary" type="button" data-open-user>Add account</button>
+                </div>
+                <ul id="users" class="om-list"></ul>
+              </div>
+            </section>
+
+            <section class="om-card hub-section" aria-labelledby="tokens-title">
+              <div class="om-card-head">
+                <h2 id="tokens-title" class="om-heading">Access tokens</h2>
+                <button id="add-token" class="om-btn" type="button" data-open-token><span data-icon="plus"></span>Create token</button>
+              </div>
+              <div class="om-card-body">
+                <div id="token-result" class="om-notice hub-token" data-tone="amber" hidden>
+                  <p>Copy the token for <strong id="token-result-name"></strong> now. It can’t be shown again after you leave this page.</p>
+                  <code id="token-value"></code>
+                  <div class="om-cluster">
+                    <button class="om-btn hub-copy-button" type="button" data-copy="token-value" aria-label="Copy token">Copy</button>
+                    <button class="om-btn" type="button" data-open-guide>Connect a client</button>
+                    <button id="hide-token" class="om-btn om-ghost" type="button">Hide token</button>
+                  </div>
+                </div>
+                <div id="tokens-empty" class="om-empty" hidden>
+                  <span class="om-tile" data-icon="code"></span>
+                  <h3 class="om-heading">No access tokens yet</h3>
+                  <p id="tokens-empty-text"></p>
+                </div>
+                <ul id="tokens" class="om-list"></ul>
+                <details id="revoked" class="hub-revoked" hidden>
+                  <summary id="revoked-summary"></summary>
+                  <ul id="revoked-tokens" class="om-list"></ul>
+                </details>
+              </div>
+            </section>
+          </div>
+
+          <footer class="hub-foot om-meta">
+            <span>Keep this app on your local network or Tailscale. Don’t open it to the internet.</span>
+            <span id="version"></span>
+          </footer>
+        </div>
+      </main>
+    </div>
+
+    <dialog id="user-dialog" class="om-dialog" aria-labelledby="user-dialog-title">
+      <form id="sync-user-form" novalidate>
+        <div class="om-dialog-head">
+          <h2 id="user-dialog-title" class="om-heading">Add account</h2>
+          <button class="om-btn om-ghost om-icon-btn" type="button" data-close aria-label="Close" data-icon="x"></button>
+        </div>
+        <div class="om-dialog-body om-stack">
+          <label class="om-field">
+            <span class="om-label">Sync username</span>
+            <input class="om-input" name="username" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="128" placeholder="name@example.com" aria-describedby="user-username-error" autofocus>
+            <span id="user-username-error" class="om-error" hidden></span>
+          </label>
+          <label class="om-field">
+            <span class="om-label">Sync password</span>
+            <input class="om-input" name="password" type="password" autocomplete="new-password" aria-describedby="user-password-hint user-password-error">
+            <span id="user-password-hint" class="om-hint">At least 12 characters. You enter it in Anki on each device.</span>
+            <span id="user-password-error" class="om-error" hidden></span>
+          </label>
+          <p id="sync-user-message" class="om-notice form-error" data-tone="red" role="alert" hidden></p>
+        </div>
+        <div class="om-dialog-foot">
+          <button class="om-btn" type="button" data-close>Cancel</button>
+          <button class="om-btn om-primary" type="submit">Add account</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="token-dialog" class="om-dialog" aria-labelledby="token-dialog-title">
+      <form id="mcp-token-form" novalidate>
+        <div class="om-dialog-head">
+          <h2 id="token-dialog-title" class="om-heading">Create token</h2>
+          <button class="om-btn om-ghost om-icon-btn" type="button" data-close aria-label="Close" data-icon="x"></button>
+        </div>
+        <div class="om-dialog-body om-stack">
+          <label class="om-field">
+            <span class="om-label">Token name</span>
+            <input class="om-input" name="name" autocomplete="off" maxlength="80" placeholder="e.g. Claude on my laptop" aria-describedby="token-name-error" autofocus>
+            <span id="token-name-error" class="om-error" hidden></span>
+          </label>
+          <label class="om-field">
+            <span class="om-label">Sync account</span>
+            <select id="token-user" class="om-input" name="sync_user_id" aria-describedby="token-user-hint"></select>
+            <span id="token-user-hint" class="om-hint">The token can only reach this account’s collection.</span>
+          </label>
+          <label class="om-check"><input name="write" type="checkbox" checked>Allow writes</label>
+          <label class="om-check"><input name="destructive" type="checkbox" aria-describedby="token-delete-hint">Allow deletions</label>
+          <p id="token-delete-hint" class="om-hint">Deletions reach every synced device and can’t be undone here.</p>
+          <p class="om-notice form-error" data-tone="red" role="alert" hidden></p>
+        </div>
+        <div class="om-dialog-foot">
+          <button class="om-btn" type="button" data-close>Cancel</button>
+          <button class="om-btn om-primary" type="submit">Create token</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="revoke-dialog" class="om-dialog" aria-labelledby="revoke-title" aria-describedby="revoke-text">
+      <form id="revoke-form" novalidate>
+        <div class="om-dialog-head"><h2 id="revoke-title" class="om-heading">Revoke token?</h2></div>
+        <div class="om-dialog-body om-stack">
+          <p id="revoke-text"><strong id="revoke-name"></strong> stops working at once. This can’t be undone.</p>
+          <p class="om-notice form-error" data-tone="red" role="alert" hidden></p>
+        </div>
+        <div class="om-dialog-foot">
+          <button class="om-btn" type="button" data-close autofocus>Cancel</button>
+          <button class="om-btn om-danger" type="submit">Revoke token</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="mcp-guide" class="om-dialog hub-guide" aria-labelledby="mcp-guide-title">
+      <div class="om-dialog-head">
+        <h2 id="mcp-guide-title" class="om-heading">Connect a client</h2>
+        <button class="om-btn om-ghost om-icon-btn" type="button" data-close aria-label="Close" data-icon="x"></button>
+      </div>
+      <div class="om-dialog-body">
+        <p id="guide-live" class="om-sr-only" role="status"></p>
+        <p id="guide-intro" class="om-notice" data-tone="neutral"></p>
+
+        <section id="guide-token" class="hub-part" aria-labelledby="guide-token-title" hidden>
+          <h3 id="guide-token-title" class="om-label">Access token</h3>
+          <div class="hub-copy"><code id="guide-token-value"></code><button class="om-btn hub-copy-button" type="button" data-copy="guide-token-value" aria-label="Copy access token">Copy</button></div>
         </section>
 
-        <section class="connection-section" aria-labelledby="rest-api-title">
-          <div class="config-heading">
-            <div><p class="step">REST API</p><h3 id="rest-api-title">Scripts and applications</h3></div>
-            <button id="copy-api-example" class="secondary" type="button">Copy cURL <span aria-hidden="true">□</span></button>
-          </div>
-          <p class="connection-label">Base URL</p>
-          <div class="copy-row drawer-copy-row"><code id="api-endpoint"></code><button id="copy-api-endpoint" class="secondary" type="button" aria-label="Copy REST API endpoint">Copy <span aria-hidden="true">□</span></button></div>
-          <div class="tool-grid">
-            <code>GET /decks</code><span>List available decks</span>
-            <code>POST /decks</code><span>Create or resolve a deck</span>
-            <code>PATCH /decks/{id}</code><span>Rename or move a deck</span>
-            <code>DELETE /decks/{id}</code><span>Delete a deck and its cards</span>
-            <code>GET /notes</code><span>Search notes with an Anki query</span>
-            <code>POST /notes</code><span>Add a note and its cards</span>
-            <code>PATCH /notes/{id}</code><span>Edit a note's fields or tags</span>
-            <code>DELETE /notes</code><span>Delete notes and their cards</span>
-            <code>GET /cards</code><span>Search cards with an Anki query</span>
-            <code>PATCH /cards</code><span>Move, suspend, or flag cards</span>
-            <code>DELETE /cards</code><span>Delete single cards</span>
-            <code>POST /media</code><span>Upload an image, audio, or video file</span>
-          </div>
-          <pre class="config-block api-example"><code id="api-example"></code></pre>
-          <p class="drawer-note">Send the same <code>Authorization: Bearer …</code> header with every request. <code>POST</code> and <code>PATCH</code> require <strong>Allow writes</strong>. <code>DELETE</code> requires only <strong>Allow deletions</strong>.</p>
+        <section class="hub-part" aria-labelledby="header-title">
+          <h3 id="header-title" class="om-label">Authorization header</h3>
+          <div class="hub-copy"><code id="mcp-auth-header"></code><button class="om-btn hub-copy-button" type="button" data-copy="mcp-auth-header" aria-label="Copy authorization header">Copy</button></div>
+          <p class="om-hint">This is the value of the <code>Authorization</code> header. Keep the word <code>Bearer</code>.</p>
         </section>
 
-        <section class="connection-section" aria-labelledby="common-config-title">
-          <div class="config-heading">
-            <div><p class="step">Common JSON format</p><h3 id="common-config-title">Ready to copy</h3></div>
-            <button id="copy-mcp-config" class="secondary" type="button">Copy JSON <span aria-hidden="true">□</span></button>
-          </div>
-          <pre class="config-block"><code id="mcp-config"></code></pre>
-          <p class="drawer-note">Client configuration formats vary. If yours does not accept this JSON shape, copy the endpoint and header into its “Add MCP server” form.</p>
-        </section>
+        <div class="om-tabs" role="tablist" aria-label="Kind of client">
+          <button id="tab-mcp" class="om-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-mcp">AI client (MCP)</button>
+          <button id="tab-rest" class="om-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-rest" tabindex="-1">REST API</button>
+        </div>
 
-        <section class="connection-section" aria-labelledby="mcp-tools-title">
-          <p class="step">MCP tools</p>
-          <h3 id="mcp-tools-title">Deck operations</h3>
-          <div class="tool-grid">
-            <code>list_decks</code><span>View available decks</span>
-            <code>search_notes</code><span>Find notes with an Anki query</span>
-            <code>create_deck</code><span>Create a new deck</span>
-            <code>create_note</code><span>Add a note and card</span>
-            <code>upload_media</code><span>Store an image, audio, or video file</span>
-            <code>rename_deck</code><span>Rename or move a deck</span>
-            <code>update_note</code><span>Edit a note's fields or tags</span>
-            <code>search_cards</code><span>Find cards with an Anki query</span>
-            <code>update_cards</code><span>Move, suspend, or flag cards</span>
-            <code>delete_deck</code><span>Delete a deck and its cards</span>
-            <code>delete_notes</code><span>Delete notes and their cards</span>
-            <code>delete_cards</code><span>Delete single cards</span>
-          </div>
-          <p class="drawer-note">Creating, editing, and uploading require a token made with <strong>Allow writes</strong>. The delete tools require only <strong>Allow deletions</strong>. Deletions reach every synced device. The agent must be able to reach this Umbrel address over your LAN or Tailscale.</p>
-        </section>
+        <div id="panel-mcp" class="om-tabpanel" role="tabpanel" aria-labelledby="tab-mcp">
+          <section class="hub-part" aria-labelledby="mcp-endpoint-title">
+            <h3 id="mcp-endpoint-title" class="om-label">Streamable HTTP endpoint</h3>
+            <div class="hub-copy"><code id="mcp-endpoint"></code><button class="om-btn hub-copy-button" type="button" data-copy="mcp-endpoint" aria-label="Copy MCP endpoint">Copy</button></div>
+          </section>
+          <section class="hub-part" aria-labelledby="mcp-config-title">
+            <div class="om-between">
+              <h3 id="mcp-config-title" class="om-label">JSON configuration</h3>
+              <button class="om-btn hub-copy-button" type="button" data-copy="mcp-config" aria-label="Copy JSON configuration">Copy</button>
+            </div>
+            <pre><code id="mcp-config"></code></pre>
+            <p class="om-hint">Formats differ between clients. If yours doesn’t accept this one, enter the endpoint and the header by hand.</p>
+          </section>
+          <section class="hub-part" aria-labelledby="mcp-read-title">
+            <h3 id="mcp-read-title" class="om-label">Tools for every token</h3>
+            <dl class="hub-tools">
+              <dt><code>list_decks</code></dt><dd>List decks</dd>
+              <dt><code>search_notes</code></dt><dd>Find notes with an Anki search</dd>
+              <dt><code>search_cards</code></dt><dd>Find cards with an Anki search</dd>
+            </dl>
+          </section>
+          <section class="hub-part" aria-labelledby="mcp-write-title">
+            <h3 id="mcp-write-title" class="om-label">With “Allow writes”</h3>
+            <dl class="hub-tools">
+              <dt><code>create_deck</code></dt><dd>Create a deck</dd>
+              <dt><code>rename_deck</code></dt><dd>Rename or move a deck</dd>
+              <dt><code>create_note</code></dt><dd>Add a note and its cards</dd>
+              <dt><code>update_note</code></dt><dd>Edit a note’s fields or tags</dd>
+              <dt><code>update_cards</code></dt><dd>Move, suspend, or flag cards</dd>
+              <dt><code>upload_media</code></dt><dd>Store an image, audio, or video file</dd>
+            </dl>
+          </section>
+          <section class="hub-part" aria-labelledby="mcp-delete-title">
+            <h3 id="mcp-delete-title" class="om-label">With “Allow deletions”</h3>
+            <dl class="hub-tools">
+              <dt><code>delete_deck</code></dt><dd>Delete a deck and its cards</dd>
+              <dt><code>delete_notes</code></dt><dd>Delete notes and their cards</dd>
+              <dt><code>delete_cards</code></dt><dd>Delete single cards</dd>
+            </dl>
+          </section>
+        </div>
+
+        <div id="panel-rest" class="om-tabpanel" role="tabpanel" aria-labelledby="tab-rest" hidden>
+          <section class="hub-part" aria-labelledby="api-endpoint-title">
+            <h3 id="api-endpoint-title" class="om-label">Base URL</h3>
+            <div class="hub-copy"><code id="api-endpoint"></code><button class="om-btn hub-copy-button" type="button" data-copy="api-endpoint" aria-label="Copy REST API base URL">Copy</button></div>
+          </section>
+          <section class="hub-part" aria-labelledby="api-example-title">
+            <div class="om-between">
+              <h3 id="api-example-title" class="om-label">Example with cURL</h3>
+              <button class="om-btn hub-copy-button" type="button" data-copy="api-example" aria-label="Copy cURL example">Copy</button>
+            </div>
+            <pre><code id="api-example"></code></pre>
+          </section>
+          <section class="hub-part" aria-labelledby="api-read-title">
+            <h3 id="api-read-title" class="om-label">Endpoints for every token</h3>
+            <dl class="hub-tools">
+              <dt><code>GET /decks</code></dt><dd>List decks</dd>
+              <dt><code>GET /notes</code></dt><dd>Find notes with an Anki search</dd>
+              <dt><code>GET /cards</code></dt><dd>Find cards with an Anki search</dd>
+            </dl>
+          </section>
+          <section class="hub-part" aria-labelledby="api-write-title">
+            <h3 id="api-write-title" class="om-label">With “Allow writes”</h3>
+            <dl class="hub-tools">
+              <dt><code>POST /decks</code></dt><dd>Create a deck, or find it by name</dd>
+              <dt><code>PATCH /decks/{id}</code></dt><dd>Rename or move a deck</dd>
+              <dt><code>POST /notes</code></dt><dd>Add a note and its cards</dd>
+              <dt><code>PATCH /notes/{id}</code></dt><dd>Edit a note’s fields or tags</dd>
+              <dt><code>PATCH /cards</code></dt><dd>Move, suspend, or flag cards</dd>
+              <dt><code>POST /media</code></dt><dd>Upload an image, audio, or video file</dd>
+            </dl>
+          </section>
+          <section class="hub-part" aria-labelledby="api-delete-title">
+            <h3 id="api-delete-title" class="om-label">With “Allow deletions”</h3>
+            <dl class="hub-tools">
+              <dt><code>DELETE /decks/{id}</code></dt><dd>Delete a deck and its cards</dd>
+              <dt><code>DELETE /notes</code></dt><dd>Delete notes and their cards</dd>
+              <dt><code>DELETE /cards</code></dt><dd>Delete single cards</dd>
+            </dl>
+          </section>
+        </div>
       </div>
     </dialog>
   </body>

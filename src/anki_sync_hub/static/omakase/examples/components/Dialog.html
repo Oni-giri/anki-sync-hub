@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-theme="studio-light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/omakase.css">
+<script src="../../js/omakase.js"></script>
+<script src="../theme.js"></script>
+<title>Dialog</title>
+<style>body { margin: 0 } .demo { padding: 24px; min-block-size: 100vh } #edit[open]:not(:modal) { position: static; margin: 0 auto 20px }</style></head>
+<body>
+<div class="om-app demo" data-density="compact">
+<dialog class="om-dialog" open id="edit" aria-label="New project">
+<div class="om-dialog-head"><h2 class="om-heading">New project</h2>
+<button class="om-btn om-ghost om-icon-btn" type="button" aria-label="Close"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+</div>
+ <div class="om-dialog-body om-stack"> <label class="om-field"><span class="om-label">Project name</span><input class="om-input" placeholder="e.g. Meridian"></label>
+ <label class="om-field"><span class="om-label">Deliverable</span><input class="om-input" placeholder="e.g. Brand guidelines"></label>
+ <div class="om-grid" style="--om-min:10rem"> <label class="om-field"><span class="om-label">Project lead</span><select class="om-input"><option>Maya Chen</option><option>Jules Roy</option><option>Anna Reed</option><option>Ravi Sen</option></select></label>
+ <label class="om-field"><span class="om-label">Status</span><select class="om-input"><option>In progress</option><option>In review</option><option>Approved</option></select></label>
+ </div>
+</div>
+ <div class="om-dialog-foot"><button class="om-btn" type="button">Cancel</button>
+<button class="om-btn om-primary">Create project</button>
+</div>
+</dialog><div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px"><button class="om-btn om-primary" type="button" data-open="edit">New project</button><button class="om-btn" type="button" data-open="gone">Remove draft</button></div><dialog class="om-dialog" id="gone" aria-label="Remove draft">
+ <div class="om-dialog-head"> <h2 class="om-heading">Remove draft?</h2>
+ </div>
+ <div class="om-dialog-body">You can restore this badge from the palette.</div>
+ <div class="om-dialog-foot"> <button type="submit" class="om-btn" value="cancel">Cancel</button>
+ <button type="submit" class="om-btn om-danger" value="delete">Remove</button>
+ </div>
+ </dialog>
+</div>
+<script>
+const first = document.getElementById('edit');
+document.addEventListener('click', (e) => {
+  const open = e.target.closest('[data-open]');
+  if (open) { const d = document.getElementById(open.dataset.open); if (!d.open) d.showModal(); return; }
+  if (e.target.closest('.om-dialog button')) e.target.closest('dialog').close();
+});</script>
+</body>
+</html>

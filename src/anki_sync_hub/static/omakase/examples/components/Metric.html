@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en" data-theme="studio-light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/omakase.css">
+<script src="../../js/omakase.js"></script>
+<script src="../theme.js"></script>
+<title>Metric</title>
+<style>body { margin: 0 } .demo { padding: 24px; min-block-size: 100vh } </style></head>
+<body>
+<div class="om-app demo" data-density="compact">
+<section class="om-metrics" aria-label="Project totals"><article class="om-card om-metric"><div class="om-metric-label"><span class="om-mark" data-tone="blue"><svg class="om-icon" style="width:18px;height:18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg></span><span class="om-grow">Active projects</span><span class="om-delta" data-tone="green"><svg class="om-icon" style="width:12px;height:12px" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg>1</span></div><div class="om-value">8</div><div class="om-meta">In progress or review</div><div data-spark="active" data-t="blue"></div></article><article class="om-card om-metric"><div class="om-metric-label"><span class="om-mark" data-tone="amber"><svg class="om-icon" style="width:18px;height:18px" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span><span class="om-grow">In review</span><span class="om-delta" data-tone="neutral"><svg class="om-icon" style="width:12px;height:12px" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path></svg>1</span></div><div class="om-value">4</div><div class="om-meta">With the client</div><div data-spark="review" data-t="amber"></div></article><article class="om-card om-metric"><div class="om-metric-label"><span class="om-mark" data-tone="green"><svg class="om-icon" style="width:18px;height:18px" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg></span><span class="om-grow">Approved</span><span class="om-delta" data-tone="green"><svg class="om-icon" style="width:12px;height:12px" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg>1</span></div><div class="om-value">4</div><div class="om-meta">Signed off</div><div data-spark="done" data-t="green"></div></article></section>
+</div>
+<script>
+const SERIES = { active: [3, 5, 4, 3, 7, 5, 6, 9, 10, 8, 7, 8], review: [1, 1, 2, 4, 3, 4, 6, 3, 1, 2, 5, 4], done: [1, 2, 1, 1, 1, 2, 3, 2, 3, 2, 3, 4] };
+document.querySelectorAll('[data-spark]').forEach((el) => Omakase.chart(el, 'spark', { values: SERIES[el.dataset.spark], tone: el.dataset.t }));</script>
+</body>
+</html>

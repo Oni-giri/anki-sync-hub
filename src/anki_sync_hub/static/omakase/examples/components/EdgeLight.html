@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en" data-theme="studio-light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/omakase.css">
+<script src="../../js/omakase.js"></script>
+<script src="../theme.js"></script>
+<title>Edge Light</title>
+<style>body { margin: 0 } .demo { padding: 0px; min-block-size: 100vh } .big { margin: 0 0 12px; font-size: 56px; line-height: 1.05; font-weight: 500; letter-spacing: var(--om-tracking-display); color: var(--om-text) } .om-lit-panel > .om-meta { margin: 0 }</style></head>
+<body>
+<div class="om-app demo" data-density="compact">
+<section class="om-app om-lit" id="lit" data-theme="studio-dark" data-density="comfortable">
+<div class="om-lit-copy"><h2>See what’s waiting<br>on you.</h2><p>Every project, review and sign-off in one place.</p><div class="om-cta"><a class="om-cta-main" href="#">Open demo</a><a class="om-cta-more" href="#">See how it works</a></div></div>
+<div class="om-lit-panel"><p class="om-meta">Waiting for a reply</p><p class="big om-num">4</p><table class="om-table"><tbody><tr><td><span class="om-badge" data-tone="amber">Meridian</span></td><td>Brand guidelines</td><td class="om-num">3 days</td></tr><tr><td><span class="om-badge" data-tone="amber">Northline</span></td><td>Campaign artwork</td><td class="om-num">2 days</td></tr><tr><td><span class="om-badge" data-tone="amber">Quiet Hours</span></td><td>Packaging proofs</td><td class="om-num">Today</td></tr></tbody></table></div>
+</section>
+</div>
+<script>const lit = document.getElementById('lit'), root = document.documentElement; const follow = () => { lit.dataset.theme = (root.dataset.theme || 'studio-light').split('-')[0] + '-dark' }; follow(); new MutationObserver(follow).observe(root, { attributeFilter: ['data-theme'] });</script>
+</body>
+</html>

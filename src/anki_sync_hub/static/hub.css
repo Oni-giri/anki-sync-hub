@@ -1,0 +1,290 @@
+/* Layout for Anki Sync Hub. Colours, type, corners and parts come from omakase/css/omakase.css. */
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+}
+
+.om-icon {
+  inline-size: var(--om-space-4);
+  block-size: var(--om-space-4);
+}
+
+/* One narrow page instead of a wide workspace. */
+.hub-main {
+  --workspace-width: 76rem;
+}
+
+.hub-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--om-space-2);
+  min-inline-size: 0;
+}
+
+.hub-brand img {
+  flex: none;
+  inline-size: var(--om-space-6);
+  block-size: var(--om-space-6);
+  border-radius: var(--om-radius-xs);
+}
+
+/* Borderless buttons sit on the page edge with their text, not with their empty padding. */
+.hub-actions {
+  display: flex;
+  gap: var(--om-space-1);
+  margin-inline: auto calc(var(--om-space-3) * -1);
+}
+
+/* On a phone the bar stays on one row: first "Sign out" becomes its icon, then the guide does too. */
+@container om-main (max-width: 30rem) {
+  .hub-main .om-topbar {
+    flex-wrap: nowrap;
+  }
+
+  .hub-main #logout-button .om-topbar-text {
+    display: none;
+  }
+}
+
+@container om-main (max-width: 24rem) {
+  .hub-main .hub-actions .om-topbar-text {
+    display: none;
+  }
+}
+
+/* Three totals, so three columns or one, never two and a gap. */
+.hub-main .om-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* In one column the figure sits at the end of the row, so the icon stays by its label. */
+@container om-main (max-width: 34rem) {
+  .hub-main .om-metric-label .om-grow {
+    flex: none;
+  }
+}
+
+/* Setup, sign in and connection errors */
+
+.hub-center {
+  display: grid;
+  place-content: center;
+  grid-template-columns: minmax(0, 24rem);
+  gap: var(--om-section-gap);
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+  padding: var(--om-gutter) var(--om-space-4);
+  box-sizing: border-box;
+  background: var(--om-bg);
+}
+
+.hub-center .hub-brand {
+  justify-content: center;
+}
+
+.hub-form {
+  display: grid;
+  gap: var(--om-space-4);
+  margin: 0;
+}
+
+/* An error takes the place of the hint, which would only say the same again. */
+.om-field:has(.om-error:not([hidden])) .om-hint {
+  display: none;
+}
+
+.hub-heading {
+  display: grid;
+  gap: var(--om-space-1);
+}
+
+:is(.hub-heading, .hub-connect, .hub-section, .hub-guide, .hub-form, .hub-center) :is(h1, h2, h3, p) {
+  margin: 0;
+}
+
+/* Connecting Anki */
+
+.hub-connect {
+  display: grid;
+  gap: var(--om-gap);
+}
+
+.hub-connect .om-between {
+  justify-content: flex-start;
+  gap: var(--om-gap);
+}
+
+/* A value to copy. It can't be typed in, so it has no field line, and it wraps so it can be read whole. */
+.hub-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--om-gap);
+  padding: var(--om-space-2) var(--om-space-2) var(--om-space-2) var(--om-pad);
+  border-radius: var(--om-radius-md);
+  background: var(--om-hover);
+}
+
+.hub-copy code {
+  min-inline-size: 0;
+}
+
+.hub-copy .om-btn {
+  flex: none;
+}
+
+/* The word changes to "Copied", and the button keeps its width so nothing beside it moves. */
+.hub-copy-button {
+  min-inline-size: 6rem;
+}
+
+.hub-connect .hub-copy {
+  max-inline-size: 40rem;
+}
+
+code,
+pre {
+  font-family: var(--om-font-mono);
+  font-size: var(--om-size-label);
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Holds the text while it is copied. Chrome drops the indentation of a text area that doesn't keep white space. */
+.hub-clipboard {
+  position: fixed;
+  inset: 0 auto auto 0;
+  opacity: 0;
+  white-space: pre;
+}
+
+/* Accounts and tokens */
+
+.hub-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
+  gap: var(--om-gap);
+}
+
+.hub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--om-gap);
+}
+
+.hub-row > :first-child {
+  display: grid;
+  gap: var(--om-space-half);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.hub-row > :last-child {
+  flex: none;
+}
+
+.hub-section .om-empty {
+  padding-block: var(--om-space-8);
+}
+
+.hub-section .om-notice {
+  margin-block-end: var(--om-pad);
+}
+
+.hub-token {
+  display: grid;
+  gap: var(--om-gap);
+}
+
+.hub-revoked {
+  margin-block-start: var(--om-gap);
+  padding-block-start: var(--om-gap);
+  border-block-start: var(--om-rule);
+}
+
+.hub-revoked summary {
+  inline-size: fit-content;
+  color: var(--om-muted);
+  cursor: pointer;
+}
+
+.hub-revoked[open] summary {
+  margin-block-end: var(--om-gap);
+}
+
+@media (pointer: coarse) {
+  .hub-revoked summary {
+    padding-block: var(--om-gap);
+  }
+}
+
+.hub-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--om-space-1) var(--om-gap);
+}
+
+/* Dialogs. The head stays in view, so a long guide can be closed from anywhere in it. */
+
+.om-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.hub-guide {
+  inline-size: min(44rem, 100% - 2 * var(--om-space-4));
+}
+
+.hub-guide .om-dialog-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--om-surface);
+}
+
+.om-dialog-head .om-icon-btn {
+  margin-inline-end: calc(var(--om-space-2) * -1);
+}
+
+.hub-guide .om-dialog-body,
+.hub-guide .om-tabpanel {
+  display: grid;
+  gap: var(--om-section-gap);
+}
+
+.hub-part {
+  display: grid;
+  gap: var(--om-space-2);
+  min-inline-size: 0;
+}
+
+.hub-part .om-between {
+  flex-wrap: nowrap;
+}
+
+.hub-part pre {
+  margin: 0;
+  padding: var(--om-pad);
+  border-radius: var(--om-radius-md);
+  background: var(--om-hover);
+  white-space: pre-wrap;
+}
+
+.hub-tools {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: var(--om-space-2) var(--om-space-4);
+  margin: 0;
+}
+
+.hub-tools dd {
+  margin: 0;
+  color: var(--om-muted);
+}

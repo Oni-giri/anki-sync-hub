@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en" data-theme="studio-light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/omakase.css">
+<script src="../../js/omakase.js"></script>
+<script src="../theme.js"></script>
+<title>Workspace</title>
+<style>body { margin: 0 } .demo { padding: 0px; min-block-size: 100vh } </style></head>
+<body>
+<div class="om-app demo om-workspace" data-density="compact">
+
+<div class="om-shell" style="min-height:100%"> <aside class="om-sidebar"><div class="om-row om-brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 15 2v3L3 8.5zM3 10l17-4.9v3L3 13zM3 14.5l13-3.8v3l-10 3V21l-3 1z"></path></svg> Folio</div>
+<nav class="om-nav-host" aria-label="Workspace"><button class="om-nav-item" aria-current="page"><svg class="om-icon" style="width:17px;height:17px" aria-hidden="true" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect></svg>Overview<span class="om-meta"></span></button>
+<button class="om-nav-item"><svg class="om-icon" style="width:17px;height:17px" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>All projects<span class="om-meta">12</span></button>
+<button class="om-nav-item"><svg class="om-icon" style="width:17px;height:17px" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 5v11"></path><path d="M12 5v6"></path><path d="M18 5v14"></path></svg>Project board<span class="om-meta"></span></button>
+<div class="om-nav-group">Workflow</div>
+<div class="om-nav om-tree"><button class="om-nav-item"><span class="om-status" data-tone="blue" aria-hidden="true"></span>In progress<span class="om-meta">4</span></button>
+<button class="om-nav-item"><span class="om-status" data-tone="amber" aria-hidden="true"></span>In review<span class="om-meta">4</span></button>
+<button class="om-nav-item"><span class="om-status" data-tone="green" aria-hidden="true"></span>Approved<span class="om-meta">4</span></button>
+</div>
+<div class="om-nav-group">Project leads</div>
+<button class="om-nav-item"><span class="om-avatar" data-tone="purple" aria-hidden="true">MC</span>Maya Chen<span class="om-meta">4</span></button>
+<button class="om-nav-item"><span class="om-avatar" data-tone="blue" aria-hidden="true">JR</span>Jules Roy<span class="om-meta">3</span></button>
+<button class="om-nav-item"><span class="om-avatar" data-tone="amber" aria-hidden="true">AR</span>Anna Reed<span class="om-meta">3</span></button>
+<button class="om-nav-item"><span class="om-avatar" data-tone="green" aria-hidden="true">RS</span>Ravi Sen<span class="om-meta">2</span></button>
+<div class="om-nav-foot om-stack"><a class="om-nav-item" href="#"><svg class="om-icon" style="width:17px;height:17px" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>Public site</a><a class="om-nav-item" href="#"><svg class="om-icon" style="width:17px;height:17px" aria-hidden="true" viewBox="0 0 24 24"><path d="M11 17a4 4 0 0 1-8 0V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2Z"></path><path d="M16.7 13H19a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7"></path><path d="M 7 17h.01"></path><path d="m11 8 2.3-2.3a2.4 2.4 0 0 1 3.404.004L18.6 7.6a2.4 2.4 0 0 1 .026 3.434L9.9 19.8"></path></svg>Design catalogue</a></div>
+</nav>
+</aside>
+ <main class="om-main"> <header class="om-topbar"> <button class="om-btn om-ghost om-icon-btn om-mobile" aria-label="Open navigation"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><line x1="4" x2="20" y1="12" y2="12"></line><line x1="4" x2="20" y1="6" y2="6"></line><line x1="4" x2="20" y1="18" y2="18"></line></svg></button>
+ <div class="om-row om-crumb"><span class="om-muted">Folio</span><span class="om-crumb-sep"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></span><span class="om-crumb-page om-label">Overview</span></div>
+ <label class="om-search"><span class="om-search-icon"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg></span><input type="search" aria-label="Search projects" placeholder="Search projects"><kbd class="om-kbd" aria-hidden="true">Ctrl K</kbd></label>
+ <button class="om-topbar-export om-btn om-ghost" aria-label="Export visible projects as CSV"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg><span class="om-topbar-text">Export</span></button>
+ <hr class="om-divider" aria-hidden="true"> <button class="om-topbar-new om-btn om-primary"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>New project<kbd class="om-kbd" aria-hidden="true">N</kbd></button>
+ </header>
+ <div class="om-content"> <div class="om-between"><div class="om-page-title"><h1 class="om-title">Overview</h1>
+<p class="om-muted">Studio workload and recent deliverables</p>
+</div>
+<div class="om-avatars" role="group" aria-label="Project leads"><span class="om-avatar" data-tone="purple" data-tip="Maya Chen" aria-hidden="true">MC</span><span class="om-avatar" data-tone="blue" data-tip="Jules Roy" aria-hidden="true">JR</span><span class="om-avatar" data-tone="amber" data-tip="Anna Reed" aria-hidden="true">AR</span><span class="om-avatar" data-tone="green" data-tip="Ravi Sen" aria-hidden="true" data-tip-end="true">RS</span></div>
+</div>
+ <section class="om-metrics" aria-label="Project totals"><article class="om-card om-metric"><div class="om-metric-label"><span class="om-mark" data-tone="blue"><svg class="om-icon" style="width:18px;height:18px" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg></span><span class="om-grow">Active projects</span><span class="om-delta" data-tone="green"><svg class="om-icon" style="width:12px;height:12px" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg>1</span></div><div class="om-value">8</div><div class="om-meta">In progress or review</div><div data-spark="active" data-t="blue"></div></article><article class="om-card om-metric"><div class="om-metric-label"><span class="om-mark" data-tone="amber"><svg class="om-icon" style="width:18px;height:18px" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span><span class="om-grow">In review</span><span class="om-delta" data-tone="neutral"><svg class="om-icon" style="width:12px;height:12px" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path></svg>1</span></div><div class="om-value">4</div><div class="om-meta">With the client</div><div data-spark="review" data-t="amber"></div></article><article class="om-card om-metric"><div class="om-metric-label"><span class="om-mark" data-tone="green"><svg class="om-icon" style="width:18px;height:18px" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg></span><span class="om-grow">Approved</span><span class="om-delta" data-tone="green"><svg class="om-icon" style="width:12px;height:12px" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg>1</span></div><div class="om-value">4</div><div class="om-meta">Signed off</div><div data-spark="done" data-t="green"></div></article></section>
+ <section class="om-grid om-report" aria-label="Studio performance">
+<article class="om-card" style="justify-content:start"><div class="om-report-title"><h2 class="om-heading">Workload</h2><p class="om-meta">Active projects by lead</p></div><div id="work"></div></article>
+<article class="om-card" style="justify-content:start"><div class="om-report-title"><h2 class="om-heading">Project status</h2><p class="om-meta">All 12 projects</p></div><div class="om-report-figure" id="figure"><span class="om-value">33%</span><span class="om-muted">approved by clients</span></div><div id="mix" style="margin-block-start:auto"></div></article>
+</section>
+ <section class="om-stack"> <div class="om-between"><h2 class="om-results-title om-heading">Projects <span class="om-count">12</span></h2>
+<div class="om-filters">  <select class="om-filter om-input" aria-label="Filter by status"><option value="">All statuses</option><option>In progress</option><option>In review</option><option>Approved</option></select> <div class="om-button-group" role="group" aria-label="Project view"><button class="om-btn om-icon-btn" data-tip="List" aria-label="List" aria-pressed="true"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h.01"></path><path d="M3 18h.01"></path><path d="M3 6h.01"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><path d="M8 6h13"></path></svg></button>
+<button class="om-btn om-icon-btn" data-tip="Board" data-tip-end="true" aria-label="Board" aria-pressed="false"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 5v11"></path><path d="M12 5v6"></path><path d="M18 5v14"></path></svg></button>
+</div>
+</div>
+</div>
+ <div class="om-results"><div class="om-scroll" role="region" aria-label="Project results"><table class="om-table"><thead><tr><th scope="col" style="width:31%">Project</th><th scope="col" style="width:27%">Deliverable</th><th scope="col" style="width:22%">Lead</th><th scope="col" style="width:20%">Status</th></tr>
+</thead>
+<tbody><tr class="om-row-link"><th scope="row"><button class="om-btn om-row-action"><span class="om-tile" data-tone="purple"><svg class="om-icon" style="width:15px;height:15px" aria-hidden="true" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path></svg></span>Meridian</button>
+</th><td class="om-muted">Brand guidelines</td><td><span class="om-row"><span class="om-avatar" data-tone="purple" aria-hidden="true">MC</span>Maya Chen</span></td><td><div><span class="om-badge" data-tone="amber">In review</span><span class="om-row-cue"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></span></div>
+</td></tr>
+<tr class="om-row-link"><th scope="row"><button class="om-btn om-row-action"><span class="om-tile" data-tone="blue"><svg class="om-icon" style="width:15px;height:15px" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path></svg></span>Form &amp; Field</button>
+</th><td class="om-muted">Website concepts</td><td><span class="om-row"><span class="om-avatar" data-tone="blue" aria-hidden="true">JR</span>Jules Roy</span></td><td><div><span class="om-badge" data-tone="blue">In progress</span><span class="om-row-cue"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></span></div>
+</td></tr>
+<tr class="om-row-link"><th scope="row"><button class="om-btn om-row-action"><span class="om-tile" data-tone="amber"><svg class="om-icon" style="width:15px;height:15px" aria-hidden="true" viewBox="0 0 24 24"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"></path><rect x="3" y="14" width="7" height="7" rx="1"></rect><circle cx="17.5" cy="17.5" r="3.5"></circle></svg></span>Orbit Studio</button>
+</th><td class="om-muted">Launch assets</td><td><span class="om-row"><span class="om-avatar" data-tone="amber" aria-hidden="true">AR</span>Anna Reed</span></td><td><div><span class="om-badge" data-tone="green">Approved</span><span class="om-row-cue"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></span></div>
+</td></tr>
+<tr class="om-row-link"><th scope="row"><button class="om-btn om-row-action"><span class="om-tile" data-tone="green"><svg class="om-icon" style="width:15px;height:15px" aria-hidden="true" viewBox="0 0 24 24"><path d="M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z"></path><path d="m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18"></path><path d="m2.3 2.3 7.286 7.286"></path><circle cx="11" cy="11" r="2"></circle></svg></span>Alder Press</button>
+</th><td class="om-muted">Editorial system</td><td><span class="om-row"><span class="om-avatar" data-tone="green" aria-hidden="true">RS</span>Ravi Sen</span></td><td><div><span class="om-badge" data-tone="blue">In progress</span><span class="om-row-cue"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></span></div>
+</td></tr>
+<tr class="om-row-link"><th scope="row"><button class="om-btn om-row-action"><span class="om-tile" data-tone="purple"><svg class="om-icon" style="width:15px;height:15px" aria-hidden="true" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path></svg></span>Northline</button>
+</th><td class="om-muted">Campaign artwork</td><td><span class="om-row"><span class="om-avatar" data-tone="blue" aria-hidden="true">JR</span>Jules Roy</span></td><td><div><span class="om-badge" data-tone="amber">In review</span><span class="om-row-cue"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></span></div>
+</td></tr>
+<tr class="om-row-link"><th scope="row"><button class="om-btn om-row-action"><span class="om-tile" data-tone="blue"><svg class="om-icon" style="width:15px;height:15px" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path></svg></span>Quiet Hours</button>
+</th><td class="om-muted">Packaging proofs</td><td><span class="om-row"><span class="om-avatar" data-tone="amber" aria-hidden="true">AR</span>Anna Reed</span></td><td><div><span class="om-badge" data-tone="amber">In review</span><span class="om-row-cue"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></span></div>
+</td></tr>
+<tr class="om-row-link"><th scope="row"><button class="om-btn om-row-action"><span class="om-tile" data-tone="amber"><svg class="om-icon" style="width:15px;height:15px" aria-hidden="true" viewBox="0 0 24 24"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"></path><rect x="3" y="14" width="7" height="7" rx="1"></rect><circle cx="17.5" cy="17.5" r="3.5"></circle></svg></span>Noon</button>
+</th><td class="om-muted">Product photography</td><td><span class="om-row"><span class="om-avatar" data-tone="purple" aria-hidden="true">MC</span>Maya Chen</span></td><td><div><span class="om-badge" data-tone="green">Approved</span><span class="om-row-cue"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></span></div>
+</td></tr>
+<tr class="om-row-link"><th scope="row"><button class="om-btn om-row-action"><span class="om-tile" data-tone="green"><svg class="om-icon" style="width:15px;height:15px" aria-hidden="true" viewBox="0 0 24 24"><path d="M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z"></path><path d="m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18"></path><path d="m2.3 2.3 7.286 7.286"></path><circle cx="11" cy="11" r="2"></circle></svg></span>Fold</button>
+</th><td class="om-muted">Identity kit</td><td><span class="om-row"><span class="om-avatar" data-tone="green" aria-hidden="true">RS</span>Ravi Sen</span></td><td><div><span class="om-badge" data-tone="green">Approved</span><span class="om-row-cue"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></span></div>
+</td></tr>
+<tr class="om-row-link"><th scope="row"><button class="om-btn om-row-action"><span class="om-tile" data-tone="purple"><svg class="om-icon" style="width:15px;height:15px" aria-hidden="true" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path></svg></span>Arc Office</button>
+</th><td class="om-muted">Interiors catalogue</td><td><span class="om-row"><span class="om-avatar" data-tone="purple" aria-hidden="true">MC</span>Maya Chen</span></td><td><div><span class="om-badge" data-tone="blue">In progress</span><span class="om-row-cue"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></span></div>
+</td></tr>
+<tr class="om-row-link"><th scope="row"><button class="om-btn om-row-action"><span class="om-tile" data-tone="blue"><svg class="om-icon" style="width:15px;height:15px" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path></svg></span>Pilot</button>
+</th><td class="om-muted">Mobile prototype</td><td><span class="om-row"><span class="om-avatar" data-tone="purple" aria-hidden="true">MC</span>Maya Chen</span></td><td><div><span class="om-badge" data-tone="amber">In review</span><span class="om-row-cue"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></span></div>
+</td></tr>
+<tr class="om-row-link"><th scope="row"><button class="om-btn om-row-action"><span class="om-tile" data-tone="amber"><svg class="om-icon" style="width:15px;height:15px" aria-hidden="true" viewBox="0 0 24 24"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"></path><rect x="3" y="14" width="7" height="7" rx="1"></rect><circle cx="17.5" cy="17.5" r="3.5"></circle></svg></span>Tide</button>
+</th><td class="om-muted">Lookbook</td><td><span class="om-row"><span class="om-avatar" data-tone="amber" aria-hidden="true">AR</span>Anna Reed</span></td><td><div><span class="om-badge" data-tone="blue">In progress</span><span class="om-row-cue"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></span></div>
+</td></tr>
+<tr class="om-row-link"><th scope="row"><button class="om-btn om-row-action"><span class="om-tile" data-tone="green"><svg class="om-icon" style="width:15px;height:15px" aria-hidden="true" viewBox="0 0 24 24"><path d="M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z"></path><path d="m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18"></path><path d="m2.3 2.3 7.286 7.286"></path><circle cx="11" cy="11" r="2"></circle></svg></span>Luna House</button>
+</th><td class="om-muted">Client portal</td><td><span class="om-row"><span class="om-avatar" data-tone="blue" aria-hidden="true">JR</span>Jules Roy</span></td><td><div><span class="om-badge" data-tone="green">Approved</span><span class="om-row-cue"><svg class="om-icon" style="width:16px;height:16px" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></span></div>
+</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+ </section>
+ </div>
+</main>
+ 
+</div>
+
+</div>
+<script>
+const SERIES = { active: [3, 5, 4, 3, 7, 5, 6, 9, 10, 8, 7, 8], review: [1, 1, 2, 4, 3, 4, 6, 3, 1, 2, 5, 4], done: [1, 2, 1, 1, 1, 2, 3, 2, 3, 2, 3, 4] };
+document.querySelectorAll('[data-spark]').forEach((el) => Omakase.chart(el, 'spark', { values: SERIES[el.dataset.spark], tone: el.dataset.t }));
+const states = [{ label: 'In progress', tone: 'blue' }, { label: 'In review', tone: 'amber' }];
+const people = [['Maya', 'MC', 'purple', [1, 2], 4], ['Jules', 'JR', 'blue', [1, 1], 3], ['Anna', 'AR', 'amber', [1, 1], 3], ['Ravi', 'RS', 'green', [1, 0], 2]];
+const work = { states, rows: people.map(([name, initials, tone, parts, total]) => ({ name, initials, tone, parts, total })) };
+const parts = [...states, { label: 'Approved', tone: 'green' }].map((s) => ({ ...s, value: 4 }));
+const mix = { parts, caption: 'approved by clients', rows: parts.map((p, i) => ({ ...p, before: [2, 5, 3][i] })) };
+const draw = () => {
+  const style = (document.documentElement.dataset.theme || 'studio-light').split('-')[0];
+  Omakase.chart(document.getElementById('work'), { grove: 'load', atlas: 'load' }[style] || 'units', work);
+  document.getElementById('figure').hidden = style === 'grove' || style === 'atlas';
+  Omakase.chart(document.getElementById('mix'), { grove: 'petals', atlas: 'bars' }[style] || 'strip', mix);
+};
+draw();
+new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });</script>
+</body>
+</html>

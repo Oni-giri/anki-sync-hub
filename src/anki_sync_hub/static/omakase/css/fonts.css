@@ -1,0 +1,5 @@
+/* Geist by Vercel, self-hosted. Keep css/ and fonts/ side by side: the addresses below are relative to css/omakase.css. */
+@font-face { font-family: 'Omakase Geist'; src: url('../fonts/omakase-geist-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap }
+@font-face { font-family: 'Omakase Geist'; src: url('../fonts/omakase-geist-500.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap }
+@font-face { font-family: 'Omakase Geist'; src: url('../fonts/omakase-geist-600.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap }
+@font-face { font-family: 'Omakase Geist'; src: url('../fonts/omakase-geist-700.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: swap }

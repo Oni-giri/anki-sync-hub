@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" data-theme="studio-light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/omakase.css">
+<script src="../../js/omakase.js"></script>
+<script src="../theme.js"></script>
+<title>Segmented Control</title>
+<style>body { margin: 0 } .demo { padding: 24px; min-block-size: 100vh } </style></head>
+<body>
+<div class="om-app demo" data-density="compact">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:20px"><div class="om-tabs om-segmented" role="group" aria-label="Period"><button class="om-tab" type="button" aria-pressed="true">7 days</button><button class="om-tab" type="button" aria-pressed="false">30 days</button></div><div class="om-button-group" role="group" aria-label="View"><button class="om-btn om-icon-btn" type="button" aria-label="List" data-tip="List" aria-pressed="true"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h.01"></path><path d="M3 18h.01"></path><path d="M3 6h.01"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><path d="M8 6h13"></path></svg></button><button class="om-btn om-icon-btn" type="button" aria-label="Board" data-tip="Board" aria-pressed="false"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v11"></path><path d="M12 5v6"></path><path d="M18 5v14"></path></svg></button></div><div class="om-button-group" role="group" aria-label="Invoices"><button class="om-btn" type="button" aria-pressed="true">All</button><button class="om-btn" type="button" aria-pressed="false">Paid</button><button class="om-btn" type="button" aria-pressed="false">Due</button></div></div>
+</div>
+<script>
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[aria-pressed]');
+  if (b && b.parentElement.matches('[role=group]')) [...b.parentElement.children].forEach((x) => x.setAttribute('aria-pressed', x === b));
+});</script>
+</body>
+</html>

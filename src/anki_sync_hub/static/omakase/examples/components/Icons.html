@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en" data-theme="studio-light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/omakase.css">
+<script src="../../js/omakase.js"></script>
+<script src="../theme.js"></script>
+<title>Icons</title>
+<style>body { margin: 0 } .demo { padding: 24px; min-block-size: 100vh } .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 18px 8px } .grid > span { display: grid; justify-items: center; gap: 7px; color: var(--om-text); min-width: 0 } .grid small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--om-subtle); font-size: 11px }</style></head>
+<body>
+<div class="om-app demo" data-density="compact">
+<div class="grid" id="all"></div>
+</div>
+<script>
+document.getElementById('all').innerHTML = Omakase.icons.map((n) => '<span title="' + n + '">' + Omakase.icon(n, 18) + '<small>' + n + '</small></span>').join('');</script>
+</body>
+</html>

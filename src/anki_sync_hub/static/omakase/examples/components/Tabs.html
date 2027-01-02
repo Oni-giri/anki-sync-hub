@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en" data-theme="studio-light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/omakase.css">
+<script src="../../js/omakase.js"></script>
+<script src="../theme.js"></script>
+<title>Tabs</title>
+<style>body { margin: 0 } .demo { padding: 24px; min-block-size: 100vh } </style></head>
+<body>
+<div class="om-app demo" data-density="compact">
+<div class="om-tabs" role="tablist" aria-label="Project"><button class="om-tab" role="tab" type="button" aria-selected="true">Overview</button><button class="om-tab" role="tab" type="button" aria-selected="false">Files</button><button class="om-tab" role="tab" type="button" aria-selected="false">Feedback</button><button class="om-tab" role="tab" type="button" aria-selected="false">History</button></div>
+</div>
+<script>
+const tabs = [...document.querySelectorAll('[role=tab]')];
+const pick = (t) => { tabs.forEach((x) => { x.setAttribute('aria-selected', x === t); x.tabIndex = x === t ? 0 : -1; }); t.focus(); };
+tabs.forEach((t, i) => { t.tabIndex = i ? -1 : 0; t.onclick = () => pick(t); t.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) pick(tabs[(i + d + tabs.length) % tabs.length]); }; });</script>
+</body>
+</html>

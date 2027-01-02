@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" data-theme="grove-light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/omakase.css">
+<script src="../../js/omakase.js"></script>
+<title>Cut paper, an opening in Grove</title>
+<style>
+/* One opening, drawn for one product: the picture is the page's own, everything else is Omakase. It only comes in Grove, in light. */
+body { margin: 0 }
+.paper { position: relative; isolation: isolate; overflow: clip; container: om-site paper / inline-size; min-block-size: max(56.25rem, 62.5vw) }
+.paper > img { position: absolute; inset: 0; z-index: -1; inline-size: 100%; block-size: 100%; object-fit: cover; object-position: 50% 100%; pointer-events: none }
+.paper > img.front { z-index: 2 }
+.paper .om-site-nav { position: relative; background: none }
+.words { position: relative; z-index: 1; display: grid; justify-items: center; gap: var(--om-space-5); padding: var(--om-space-10) var(--om-space-5) 0; text-align: center }
+.words h1 { margin: 0; font-size: clamp(2.6rem, 5.8cqi, 5.5rem); font-weight: 500; line-height: 1; letter-spacing: -.058em } /* omakase-ignore: a headline drawn for this page */
+.words p { margin: 0; max-inline-size: 20em; font-size: 1.1875rem; line-height: 1.45; letter-spacing: -.02em; color: var(--om-muted); text-wrap: balance } /* omakase-ignore: set to go with the headline */
+.words .om-cta { justify-content: center }
+.product { position: absolute; inset-block-start: max(30rem, 33cqi); inset-inline-start: 50%; inline-size: min(65rem, 100% - 2.5rem); margin: 0; translate: -50% 0; border-radius: var(--om-radius-xl); overflow: clip; background: var(--om-surface); box-shadow: 0 0 0 1px var(--om-edge), var(--om-shadow-lg) }
+@container paper (max-width: 40rem) { .product { inset-block-start: 27rem } }
+@container paper (max-width: 22rem) { .product { inset-block-start: 29rem } }
+</style></head>
+<body>
+<div class="om-app om-website" data-density="comfortable">
+<div class="om-site paper">
+<img src="cut-paper-back.webp" alt="">
+<nav class="om-site-nav" aria-label="Main"><a class="om-site-brand" href="#"><svg width="24" height="24" aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5.5 15 2v3L3 8.5zM3 10l17-4.9v3L3 13zM3 14.5l13-3.8v3l-10 3V21l-3 1z"></path></svg>Folio</a><div class="om-site-links" id="site-links" popover onclick="this.hidePopover()"><a href="#">Preview</a><a href="#">Workflow</a><a href="#">FAQ</a></div><a class="om-cta-main om-sm" href="#">Open demo</a><button class="om-site-menu" type="button" popovertarget="site-links" aria-label="Menu"></button></nav>
+<main>
+<header class="words"><h1>From first sketch<br>to final file.</h1><p>The brief, the versions and the yes, in one place.</p><div class="om-cta" data-on="light"><a class="om-cta-main" href="#">Open demo</a><a class="om-cta-more" href="#">See how it works</a></div></header>
+<figure class="product"><div class="om-proof" role="img" aria-label="Sample Folio workspace with 8 active projects, 4 in review and 4 approved. The project list pairs each client with a deliverable, a lead and a status."> <div class="om-proof-grid" aria-hidden="true"> <div class="om-proof-side"> <b class="om-site-brand"><svg width="21" height="21" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5.5 15 2v3L3 8.5zM3 10l17-4.9v3L3 13zM3 14.5l13-3.8v3l-10 3V21l-3 1z"></path></svg>Folio</b> <div class="om-nav"> <span class="om-nav-item" aria-current="page"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect></svg>Overview<span class="om-meta"></span></span><span class="om-nav-item"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>All projects<span class="om-meta">12</span></span><span class="om-nav-item"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24"><path d="M6 5v11"></path><path d="M12 5v6"></path><path d="M18 5v14"></path></svg>Project board<span class="om-meta"></span></span> <div class="om-nav-group">Workflow</div>
+ <div class="om-nav om-tree"><span class="om-nav-item"><span class="om-status" data-tone="blue"></span>In progress<span class="om-meta">4</span></span><span class="om-nav-item"><span class="om-status" data-tone="amber"></span>In review<span class="om-meta">4</span></span><span class="om-nav-item"><span class="om-status" data-tone="green"></span>Approved<span class="om-meta">4</span></span></div>
+ <div class="om-nav-group">Project leads</div>
+ <span class="om-nav-item"><span class="om-avatar" data-tone="purple">MC</span>Maya Chen<span class="om-meta">4</span></span><span class="om-nav-item"><span class="om-avatar" data-tone="blue">JR</span>Jules Roy<span class="om-meta">3</span></span><span class="om-nav-item"><span class="om-avatar" data-tone="amber">AR</span>Anna Reed<span class="om-meta">3</span></span><span class="om-nav-item"><span class="om-avatar" data-tone="green">RS</span>Ravi Sen<span class="om-meta">2</span></span> </div>
+ </div>
+ <div> <div class="om-topbar"> <span class="om-row"><span class="om-muted">Folio</span><span class="om-mark"><svg class="om-icon" style="width:13px;height:13px" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></svg></span><span class="om-label">Overview</span></span> <span class="om-search"><svg class="om-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><span class="om-grow">Search projects</span><kbd class="om-kbd">⌘K</kbd></span> <span class="om-btn om-primary"><svg class="om-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>New project<kbd class="om-kbd">N</kbd></span> </div>
+ <div class="om-content"> <b class="om-title">Overview</b> <div class="om-metrics"> <div class="om-card om-metric"><div class="om-metric-label"><span class="om-mark" data-tone="blue"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg></span><span class="om-grow">Active projects</span><span class="om-delta" data-tone="green"><svg class="om-icon" style="width:11px;height:11px" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg>1</span></div>
+<div class="om-value">8</div>
+<div class="om-meta">In progress or review</div>
+<div data-spark="active" data-t="blue"></div>
+</div>
+ <div class="om-card om-metric"><div class="om-metric-label"><span class="om-mark" data-tone="amber"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span><span class="om-grow">In review</span><span class="om-delta" data-tone="neutral"><svg class="om-icon" style="width:11px;height:11px" viewBox="0 0 24 24"><path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path></svg>1</span></div>
+<div class="om-value">4</div>
+<div class="om-meta">With the client</div>
+<div data-spark="review" data-t="amber"></div>
+</div>
+ <div class="om-card om-metric"><div class="om-metric-label"><span class="om-mark" data-tone="green"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg></span><span class="om-grow">Approved</span><span class="om-delta" data-tone="green"><svg class="om-icon" style="width:11px;height:11px" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg>1</span></div>
+<div class="om-value">4</div>
+<div class="om-meta">Signed off</div>
+<div data-spark="done" data-t="green"></div>
+</div>
+ </div>
+ <div class="om-proof-rows"> <div class="om-proof-line"><span>Project</span><span>Deliverable</span><span>Lead</span><span>Status</span></div>
+ <div class="om-proof-line"><span class="om-row"><span class="om-tile" data-tone="purple"><svg class="om-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path></svg></span><b>Meridian</b></span><span class="om-muted">Brand guidelines</span><span class="om-row"><span class="om-avatar" data-tone="purple">MC</span>Maya Chen</span><span class="om-badge" data-tone="amber">In review</span></div>
+ <div class="om-proof-line"><span class="om-row"><span class="om-tile" data-tone="blue"><svg class="om-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path><path d="m3.3 7 8.7 5 8.7-5"></path><path d="M12 22V12"></path></svg></span><b>Form &amp; Field</b></span><span class="om-muted">Website concepts</span><span class="om-row"><span class="om-avatar" data-tone="blue">JR</span>Jules Roy</span><span class="om-badge" data-tone="blue">In progress</span></div>
+ <div class="om-proof-line"><span class="om-row"><span class="om-tile" data-tone="amber"><svg class="om-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"></path><rect x="3" y="14" width="7" height="7" rx="1"></rect><circle cx="17.5" cy="17.5" r="3.5"></circle></svg></span><b>Orbit Studio</b></span><span class="om-muted">Launch assets</span><span class="om-row"><span class="om-avatar" data-tone="amber">AR</span>Anna Reed</span><span class="om-badge" data-tone="green">Approved</span></div>
+ <div class="om-proof-line"><span class="om-row"><span class="om-tile" data-tone="green"><svg class="om-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z"></path><path d="m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18"></path><path d="m2.3 2.3 7.286 7.286"></path><circle cx="11" cy="11" r="2"></circle></svg></span><b>Alder Press</b></span><span class="om-muted">Editorial system</span><span class="om-row"><span class="om-avatar" data-tone="green">RS</span>Ravi Sen</span><span class="om-badge" data-tone="blue">In progress</span></div>
+ <div class="om-proof-line"><span class="om-row"><span class="om-tile" data-tone="purple"><svg class="om-icon" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path></svg></span><b>Northline</b></span><span class="om-muted">Campaign artwork</span><span class="om-row"><span class="om-avatar" data-tone="blue">JR</span>Jules Roy</span><span class="om-badge" data-tone="amber">In review</span></div>
+ </div>
+ </div>
+ </div>
+ </div>
+ </div></figure>
+</main>
+<img class="front" src="cut-paper-front.webp" alt="">
+</div>
+</div>
+<script>
+const SERIES = { active: [3, 5, 4, 3, 7, 5, 6, 9, 10, 8, 7, 8], review: [1, 1, 2, 4, 3, 4, 6, 3, 1, 2, 5, 4], done: [1, 2, 1, 1, 1, 2, 3, 2, 3, 2, 3, 4] };
+document.querySelectorAll('[data-spark]').forEach((el) => Omakase.chart(el, 'spark', { values: SERIES[el.dataset.spark], tone: el.dataset.t }));</script>
+</body>
+</html>

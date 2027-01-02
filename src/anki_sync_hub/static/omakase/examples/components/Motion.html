@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en" data-theme="studio-light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/omakase.css">
+<script src="../../js/omakase.js"></script>
+<script src="../theme.js"></script>
+<title>Motion</title>
+<style>body { margin: 0 } .demo { padding: 24px; min-block-size: 100vh } .rows { display: grid; gap: 14px } .rows > div { display: grid; grid-template-columns: 4rem 9.5rem minmax(120px, 1fr) minmax(0, 1.4fr); align-items: center; gap: 16px } @media (max-width: 640px) { .rows > div { grid-template-columns: 4rem minmax(0, 1fr); gap: 4px 16px } .rows .track, .rows .om-meta { grid-column: 1 / -1 } } .track { block-size: 20px; border-radius: var(--om-radius-pill); background: var(--om-hover) } .track > i { display: block; inline-size: 20px; block-size: 20px; border-radius: var(--om-radius-xs); background: var(--om-accent); transition: margin var(--d) var(--e) } .track[data-on] > i { margin-inline-start: calc(100% - 20px) }</style></head>
+<body>
+<div class="om-app demo" data-density="compact">
+<div class="rows"><div><b class="om-label">Fast</b><code>var(--om-fast)</code><span class="track"><i style="--d:var(--om-fast);--e:var(--om-ease)"></i></span><span class="om-meta">140ms. Colour and border changes under the pointer</span></div><div><b class="om-label">Base</b><code>var(--om-base)</code><span class="track"><i style="--d:var(--om-base);--e:var(--om-ease)"></i></span><span class="om-meta">220ms. Things that move: thumbs, menus, dialogs</span></div><div><b class="om-label">Slow</b><code>var(--om-slow)</code><span class="track"><i style="--d:var(--om-slow);--e:var(--om-ease)"></i></span><span class="om-meta">560ms. Measures growing or changing value</span></div><div><b class="om-label">Spring</b><code>var(--om-base)</code><span class="track"><i style="--d:var(--om-base);--e:var(--om-spring)"></i></span><span class="om-meta">220ms with a slight overshoot. Ticks, switches, icons</span></div></div>
+<button class="om-btn" type="button" id="go" style="margin-block-start:18px"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"></polygon></svg>Play</button>
+</div>
+<script>
+const bars = document.querySelectorAll('.track');
+document.getElementById('go').onclick = () => bars.forEach((b) => b.toggleAttribute('data-on'));</script>
+</body>
+</html>

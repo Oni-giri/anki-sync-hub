@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="studio-light">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omakase, every part</title>
+<link rel="stylesheet" href="../css/omakase.css">
+<script src="../js/omakase.js"></script>
+<style>
+body { margin: 0 }
+.all { display: grid; grid-template-columns: 15rem minmax(0, 1fr); block-size: 100vh }
+.all > nav { overflow-y: auto; padding: var(--om-space-4) var(--om-space-3); border-inline-end: 1px solid var(--om-line); background: var(--om-nav-plane) }
+.all > main { display: grid; grid-template-rows: auto minmax(0, 1fr); min-inline-size: 0 }
+.all header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--om-space-2); padding: var(--om-space-3) var(--om-space-4); border-block-end: 1px solid var(--om-line) }
+.all h1 { margin: 0 auto 0 0 }
+.all select { inline-size: auto }
+.all iframe { inline-size: 100%; block-size: 100%; border: 0 }
+@media (max-width: 48rem) { .all { grid-template-columns: minmax(0, 1fr); grid-template-rows: 11rem minmax(0, 1fr) } .all > nav { border: 0; border-block-end: 1px solid var(--om-line) } }
+</style>
+</head>
+<body class="om-app">
+<div class="all">
+<nav aria-label="Parts"><p class="om-nav-group">Foundations</p><button type="button" class="om-nav-item" data-part="Icons">Icons</button><button type="button" class="om-nav-item" data-part="Motion">Motion</button><button type="button" class="om-nav-item" data-part="Space">Space</button><button type="button" class="om-nav-item" data-part="Styles">Styles</button><p class="om-nav-group">Actions</p><button type="button" class="om-nav-item" data-part="Button">Button</button><button type="button" class="om-nav-item" data-part="SegmentedControl">SegmentedControl</button><p class="om-nav-group">Forms</p><button type="button" class="om-nav-item" data-part="Check">Check</button><button type="button" class="om-nav-item" data-part="Field">Field</button><button type="button" class="om-nav-item" data-part="Search">Search</button><p class="om-nav-group">Navigation</p><button type="button" class="om-nav-item" data-part="Sidebar">Sidebar</button><button type="button" class="om-nav-item" data-part="Tabs">Tabs</button><button type="button" class="om-nav-item" data-part="Topbar">Topbar</button><p class="om-nav-group">Surfaces</p><button type="button" class="om-nav-item" data-part="Board">Board</button><button type="button" class="om-nav-item" data-part="Card">Card</button><button type="button" class="om-nav-item" data-part="Dialog">Dialog</button><button type="button" class="om-nav-item" data-part="Empty">Empty</button><button type="button" class="om-nav-item" data-part="Message">Message</button><button type="button" class="om-nav-item" data-part="Metric">Metric</button><button type="button" class="om-nav-item" data-part="Table">Table</button><button type="button" class="om-nav-item" data-part="Tooltip">Tooltip</button><p class="om-nav-group">People and state</p><button type="button" class="om-nav-item" data-part="Avatar">Avatar</button><button type="button" class="om-nav-item" data-part="Count">Count</button><button type="button" class="om-nav-item" data-part="Status">Status</button><button type="button" class="om-nav-item" data-part="Tile">Tile</button><p class="om-nav-group">Measures</p><button type="button" class="om-nav-item" data-part="Meter">Meter</button><p class="om-nav-group">Charts</p><button type="button" class="om-nav-item" data-part="ChartBars">ChartBars</button><button type="button" class="om-nav-item" data-part="ChartDays">ChartDays</button><button type="button" class="om-nav-item" data-part="ChartLoad">ChartLoad</button><button type="button" class="om-nav-item" data-part="ChartPetals">ChartPetals</button><button type="button" class="om-nav-item" data-part="ChartProgress">ChartProgress</button><button type="button" class="om-nav-item" data-part="ChartRing">ChartRing</button><button type="button" class="om-nav-item" data-part="ChartSteps">ChartSteps</button><button type="button" class="om-nav-item" data-part="ChartStrip">ChartStrip</button><button type="button" class="om-nav-item" data-part="ChartTrend">ChartTrend</button><button type="button" class="om-nav-item" data-part="ChartUnits">ChartUnits</button><button type="button" class="om-nav-item" data-part="ChartWeeks">ChartWeeks</button><p class="om-nav-group">Conversation</p><button type="button" class="om-nav-item" data-part="Composer">Composer</button><button type="button" class="om-nav-item" data-part="Conversations">Conversations</button><button type="button" class="om-nav-item" data-part="DocumentCard">DocumentCard</button><button type="button" class="om-nav-item" data-part="Exchange">Exchange</button><button type="button" class="om-nav-item" data-part="Queue">Queue</button><button type="button" class="om-nav-item" data-part="SendWithUndo">SendWithUndo</button><button type="button" class="om-nav-item" data-part="Source">Source</button><p class="om-nav-group">Website</p><button type="button" class="om-nav-item" data-part="CallToAction">CallToAction</button><button type="button" class="om-nav-item" data-part="EdgeLight">EdgeLight</button><button type="button" class="om-nav-item" data-part="Faq">Faq</button><button type="button" class="om-nav-item" data-part="Features">Features</button><button type="button" class="om-nav-item" data-part="Ground">Ground</button><button type="button" class="om-nav-item" data-part="Hero">Hero</button><button type="button" class="om-nav-item" data-part="SiteFooter">SiteFooter</button><button type="button" class="om-nav-item" data-part="SiteNav">SiteNav</button><p class="om-nav-group">Templates</p><button type="button" class="om-nav-item" data-part="Chat">Chat</button><button type="button" class="om-nav-item" data-part="Website">Website</button><button type="button" class="om-nav-item" data-part="Workspace">Workspace</button></nav>
+<main>
+<header><h1 class="om-heading" id="name"></h1>
+<select class="om-input" id="style" aria-label="Style"><option value="studio">Studio</option><option value="signal">Signal</option><option value="grove">Grove</option><option value="atlas">Atlas</option></select>
+<select class="om-input" id="mode" aria-label="Mode"><option value="light">Light</option><option value="dark">Dark</option></select></header>
+<iframe id="view" title="The part"></iframe>
+</main>
+</div>
+<script>
+const id = (x) => document.getElementById(x), items = [...document.querySelectorAll('[data-part]')];
+let part = items.find((b) => b.dataset.part === location.hash.slice(1))?.dataset.part || 'Styles';
+function show() {
+  const theme = id('style').value + '-' + id('mode').value;
+  document.documentElement.dataset.theme = theme;
+  id('name').textContent = part;
+  id('view').src = 'components/' + part + '.html?theme=' + theme;
+  for (const b of items) b.dataset.part === part ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+}
+for (const b of items) b.addEventListener('click', () => { part = b.dataset.part; history.replaceState(null, '', '#' + part); show(); });
+id('style').addEventListener('change', show); id('mode').addEventListener('change', show); show();
+</script>
+</body>
+</html>

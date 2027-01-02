@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-theme="studio-light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/omakase.css">
+<script src="../../js/omakase.js"></script>
+<script src="../theme.js"></script>
+<title>Chart Steps</title>
+<style>body { margin: 0 } .demo { padding: 24px; min-block-size: 100vh } </style></head>
+<body>
+<div class="om-app demo" data-density="compact">
+<article class="om-card" style="padding:20px;max-inline-size:34rem;margin-inline:auto">
+<div style="margin-block-end:20px"><h2 class="om-heading">Active projects</h2><p class="om-meta" id="sub"></p></div>
+<div id="chart"></div>
+</article>
+<div class="om-between" style="max-inline-size:34rem;margin:14px auto 0"><span class="om-meta">Try it with more weeks</span><div class="om-tabs om-segmented" role="group" aria-label="How many weeks"><button class="om-tab" type="button" aria-pressed="true" data-n="12">12</button><button class="om-tab" type="button" aria-pressed="false" data-n="26">26</button><button class="om-tab" type="button" aria-pressed="false" data-n="52">52</button></div></div>
+</div>
+<script>
+const WEEKS = [3, 4, 4, 4, 5, 6, 5, 4, 5, 5, 7, 7, 7, 5, 5, 5, 4, 3, 4, 5, 7, 5, 6, 6, 6, 7, 9, 10, 10, 9, 10, 8, 9, 8, 6, 5, 4, 3, 4, 2, 4, 5, 5, 3, 4, 6, 7, 9, 8, 6, 7, 8];
+const DAYS = [3, 6, 6, 7, 10, 2, 2, 10, 9, 7, 9, 7, 2, 2, 5, 5, 7, 5, 8, 1, 1, 7, 6, 7, 5, 8, 2, 2, 5, 7, 10, 6, 9, 1, 2, 6, 7, 4, 4, 6, 1, 1, 1, 1, 3, 0, 2, 1, 0, 3, 0, 0, 5, 3, 1, 0, 2, 4, 2, 5, 6, 1, 1, 3, 5, 1, 3, 4, 0, 1, 5, 2, 3, 5, 4, 1, 2, 8, 6, 9, 9, 10, 3, 3, 8, 8, 8, 9, 8, 3, 2, 7, 9, 6, 6, 7, 2, 1, 4, 5, 5, 3, 4, 2, 2, 3, 5, 5, 4, 5, 2, 2, 3, 2, 3, 2, 3, 0, 1, 1, 2, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 3, 8, 7, 5, 9, 2, 1, 6, 4, 8, 8, 3, 1, 1, 6, 5, 3, 4, 4, 1, 2, 7, 7, 11, 10, 9, 3, 3, 10, 10, 8, 7, 6, 3, 1, 7, 6, 5, 6, 3, 0, 1, 3, 4, 2, 5, 3, 0, 7];
+
+const make = (n) => ({ values: WEEKS.slice(-n), tone: 'blue' });
+const chart = Omakase.chart(document.getElementById('chart'), 'steps', make(12));
+const say = (n) => { document.getElementById('sub').textContent = ['Last ' + n + ' weeks', chart.note].filter(Boolean).join('. ').replace(/\.\. /g, '. '); };
+say(12);
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[aria-pressed]');
+  if (b && b.parentElement.matches('[role=group]')) [...b.parentElement.children].forEach((x) => x.setAttribute('aria-pressed', x === b));
+});
+document.addEventListener('click', (e) => { const n = e.target.dataset?.n; if (n) { chart.update(make(Number(n))); say(Number(n)); } });</script>
+</body>
+</html>
