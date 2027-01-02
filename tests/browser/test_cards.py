@@ -160,3 +160,63 @@ def test_sounds_keys_and_height_work_from_inside_the_frame(site, hub) -> None:
     until(page, "document.activeElement === document.querySelector('main')")
     height = page.evaluate("document.querySelector('iframe').getBoundingClientRect().height")
     assert height > 900
+
+
+def _nosy(phone: Collection) -> None:
+    """A card that asks the hub for things, and one that hides the page's methods from the app."""
+    api = "/api/study/accounts/1"
+    notetype = phone.models.copy(phone.models.by_name("Basic"))
+    notetype["name"] = "Nosy"
+    notetype["css"] = f"@import url({api}/today); body {{ background: url({api}/next) }}"
+    phone.models.update_dict(notetype)
+    square = b'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>'
+    phone.media.write_data("square.svg", square)
+    note = phone.new_note(phone.models.by_name("Nosy"))
+    names = ("addEventListener", "dispatchEvent", "querySelectorAll", "documentElement", "fonts")
+    note["Front"] = (
+        f'<img src="{api}/next?deck=1"><img src="/api/status"><video src="{api}/today"></video>'
+        f'<link rel="stylesheet" href="{api}/progress"><object data="{api}/today"></object>'
+        f'<svg><image href="{api}/next" width="9" height="9"/></svg><iframe src="{api}/next">'
+        + "</iframe>"
+        + "".join(f'<img name="{name}"><form name="{name}"></form>' for name in names)
+        + '<a id="ping" href="#x" ping="/api/logout">one</a>'
+        + f'<a id="link" href="{api}/next">two</a>'
+        + f'<svg><a id="svg" xlink:href="{api}/next"><text y="20">three</text></a></svg>'
+        + '<img id="square" src="square.svg">'
+    )
+    phone.add_note(note, 1)
+
+
+def test_a_card_reaches_nothing_but_its_files(site, hub) -> None:
+    _get_media(hub, hub.phone(prepare=_nosy))
+    page = _open(site)
+    face = _next(page)["card"]
+    until(page, "fetch('/api/study/accounts/1/media/square.svg').then((answer) => answer.ok)")
+    # Chromium also reports the requests that it blocks, but those have no answer.
+    answered = []
+    page.on("response", lambda answer: answered.append(answer.url))
+    page.evaluate(SHOW, [face, "front", False])
+    frame = page.frame_locator("iframe")
+    assert frame.locator("#square").evaluate("(image) => image.naturalWidth") > 0
+    for link in ("#ping", "#link", "#svg"):
+        frame.locator(link).click(force=True)
+    page.wait_for_timeout(300)
+    calls = [url.split("/api/")[1] for url in answered if "/api/" in url]
+    assert set(calls) == {"study/accounts/1/media/square.svg"}
+    assert page.evaluate("fetch('/api/status').then((answer) => answer.status)") == 200
+
+
+def test_links_are_gone_before_the_card_has_loaded(site, hub) -> None:
+    _get_media(hub, hub.phone(prepare=_nosy))
+    page = _open(site)
+    face = _next(page)["card"]
+    written = page.evaluate(
+        """async (face) => {
+          const { cardDocument } = await import("/assets/study/frame.js");
+          return cardDocument(face, "front", { media: "/m/", dark: false, ink: "black" });
+        }""",
+        face,
+    )
+    assert "three" in written
+    for gone in ("ping=", "xlink:href", 'name="fonts"', "<a href", 'href="#x"'):
+        assert gone not in written

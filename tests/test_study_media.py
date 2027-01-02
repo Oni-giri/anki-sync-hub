@@ -186,3 +186,34 @@ def test_a_broken_media_sync_does_not_stop_the_review(hub: Hub, monkeypatch) -> 
     with service.open(ALICE, fresh=True) as session:
         _wait(session.collection)
         assert (session.media_dir / "a.png").exists()
+
+
+def test_a_download_that_was_cut_off_goes_on(hub: Hub, monkeypatch) -> None:
+    phone = _phone(hub, a__png=PNG + b"1")
+    service = hub.service()
+    sync_media = Collection.sync_media
+
+    def no_server(self, auth):
+        auth.endpoint = "http://127.0.0.1:9/"
+        sync_media(self, auth)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Collection, "sync_media", no_server)
+        with service.open(ALICE) as session:
+            until = time.monotonic() + 20
+            while session.media_progress() is not None:
+                assert time.monotonic() < until
+                time.sleep(0.02)
+    # None of this waits a minute.
+    with service.open(ALICE) as session:
+        service._sync(session, hub.host_key)
+        _wait(session.collection)
+        assert (session.media_dir / "a.png").exists()
+
+    phone.media.write_data("b.png", PNG + b"2")
+    phone.sync_media(hub.auth(phone))
+    _wait(phone)
+    service.set_timezone("Europe/Riga")
+    with service.open(ALICE) as session:
+        _wait(session.collection)
+        assert (session.media_dir / "b.png").exists()

@@ -614,6 +614,17 @@ def test_a_late_repeat_does_not_disturb_another_deck(hub: Hub, app) -> None:
     study_app.answer(other, 4, deck=b)
 
 
+def test_a_repeat_gets_the_same_card_and_the_state_of_now(hub: Hub, app) -> None:
+    hub.phone(notes=3)
+    study_app = app()
+    request = study_app.request(study_app.get("next"), 3)
+    first = study_app.post("answers", request)
+    assert (first["undo"]["answerId"], first["unsent"]) == (request["answerId"], 1)
+    study_app.post("sync")
+    repeat = study_app.post("answers", request)
+    assert (repeat["card"], repeat["undo"], repeat["unsent"]) == (first["card"], None, 0)
+
+
 def test_an_unknown_deck_changes_nothing(hub: Hub, app) -> None:
     hub.phone(notes=2)
     study_app = app()

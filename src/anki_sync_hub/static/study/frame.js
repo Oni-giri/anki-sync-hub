@@ -19,14 +19,43 @@ img, video { max-width: 100% }
 
 const attribute = (value) => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
 
+// The frame has the owner's session, so that it gets the account's files. This keeps a card from
+// asking the hub for anything else, for example with an image that has an address of the API.
+function policy(media) {
+  const files = new URL(media, location.href).href;
+  return (
+    `default-src 'none'; style-src 'unsafe-inline' ${files}; img-src ${files} data:; ` +
+    `media-src ${files}; font-src ${files}`
+  );
+}
+
+// Takes out links, and names that would hide the page's own methods from the app: with
+// `<img name="fonts">` in it, `document.fonts` is that image.
+function disarm(root) {
+  // A form can hide even this one.
+  const drop = (part, name) => Element.prototype.removeAttribute.call(part, name);
+  for (const link of root.querySelectorAll("a, area")) {
+    for (const name of ["href", "ping", "xlink:href"]) drop(link, name);
+  }
+  for (const part of root.querySelectorAll("embed, form, iframe, img, object")) {
+    drop(part, "name");
+    if (part.localName === "object") drop(part, "id");
+  }
+}
+
 // The document for one side of a framed card. `media` is the address of the account's files.
 export function cardDocument(face, side, { media, dark, ink }) {
   const mode = dark ? " nightMode night_mode" : "";
+  // Nothing in a template loads, runs or can be clicked.
+  const card = document.createElement("template");
+  card.innerHTML = face[side].html;
+  disarm(card.content);
   return (
     `<!doctype html><html class="${dark ? "dark" : ""}"><head><meta charset="utf-8">` +
+    `<meta http-equiv="Content-Security-Policy" content="${attribute(policy(media))}">` +
     `<base href="${attribute(media)}">` +
     `<style>${BASE_STYLE}:root { --ink: ${ink} }</style><style>${face.css}</style></head>` +
-    `<body class="${attribute(face.cardClass)}${mode}"><div id="qa">${face[side].html}</div></body></html>`
+    `<body class="${attribute(face.cardClass)}${mode}"><div id="qa">${card.innerHTML}</div></body></html>`
   );
 }
 
@@ -39,11 +68,8 @@ export function connectFrame(frame, { onKey, onPlay, onFocus }) {
   page.dispatchEvent(new Event("study-check"));
   page.documentElement.classList.toggle("no-buttons", !heard);
 
-  for (const link of page.querySelectorAll("[href]:not(base, link)")) link.removeAttribute("href");
-  // SVG has its own kind of link.
-  for (const link of page.querySelectorAll("a")) {
-    link.removeAttributeNS("http://www.w3.org/1999/xlink", "href");
-  }
+  // The browser has read the card a second time, and can have understood it in another way.
+  disarm(page);
 
   page.addEventListener("keydown", onKey);
   page.addEventListener("click", (event) => {
@@ -51,11 +77,13 @@ export function connectFrame(frame, { onKey, onPlay, onFocus }) {
     if (button) onPlay(button.dataset.audio);
   });
   // Otherwise the number keys would go to the card after a click into it.
-  const leave = () => setTimeout(() => document.activeElement === frame && onFocus());
+  let connected = true;
+  const leave = () => setTimeout(() => connected && document.activeElement === frame && onFocus());
   window.addEventListener("blur", leave);
   page.addEventListener("focusin", leave);
 
   const fit = () => {
+    if (!connected) return;
     // The style sheet makes it as high as the card. Only what is longer needs more.
     frame.style.blockSize = "";
     const { scrollHeight, clientHeight } = page.documentElement;
@@ -70,6 +98,7 @@ export function connectFrame(frame, { onKey, onPlay, onFocus }) {
   return {
     heard,
     disconnect() {
+      connected = false;
       window.removeEventListener("blur", leave);
       window.removeEventListener("resize", fit);
     },

@@ -181,6 +181,7 @@ class StudySession:
             status = self.collection.media_sync_status()
         except anki_errors.AnkiException as error:
             # It says so only once. The next sync goes on from there.
+            self.media_started = float("-inf")
             LOGGER.warning(
                 "Media sync failed for account %d: %s", self.account_id, type(error).__name__
             )
@@ -194,6 +195,8 @@ class StudySession:
     def close(self) -> None:
         collection, self.collection = self.collection, None
         self.day = self.handed = self.undone = None
+        # This cuts a download of images off. Opening it again goes on with that.
+        self.media_started = float("-inf")
         self.steps.clear()
         if collection is not None:
             collection.close()

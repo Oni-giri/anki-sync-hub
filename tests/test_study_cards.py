@@ -270,3 +270,59 @@ def test_a_missing_media_folder_deletes_nothing_on_the_server(tmp_path: Path) ->
     session.open()
     session.close()
     assert not database.exists() or database.read_bytes() != b"what Anki knows about the files"
+
+
+def test_odd_html_in_a_field_that_is_not_on_the_card(collection: Collection) -> None:
+    notetype = collection.models.by_name("Cloze")
+    collection.models.add_field(notetype, collection.models.new_field("Source"))
+    collection.models.update_dict(notetype)
+    link = '<a href="https://example.com">Source</a>'
+    [face] = _faces(collection, "Cloze", "The {{c1::answer}}", "extra", link)
+    assert face["kind"] == "cloze"
+    assert face["back"]["html"] == 'The <span class="cloze">answer</span><br>extra'
+
+
+def test_tags_without_an_end_do_not_multiply(collection: Collection) -> None:
+    front = "<b>" * 500 + "a<br>" * 500
+    face = _basic(collection, front)
+    assert (face["kind"], face["front"]["html"]) == ("frame", front)
+    assert _basic(collection, "<b>" * 20 + "a<br>b")["kind"] == "plain"
+
+
+@pytest.mark.parametrize(
+    ("source", "shown"),
+    [
+        (" data:image/png;base64,AAAA", None),
+        ("\thttps://example.com/x.png", None),
+        ("java\nscript:x", None),
+        (" a b.png\n", "/api/study/accounts/1/media/a%20b.png"),
+    ],
+)
+def test_addresses_are_read_as_browsers_do(collection: Collection, source, shown) -> None:
+    face = _basic(collection, f'<img src="{source}">')
+    assert face["kind"] == ("plain" if shown else "frame")
+    if shown:
+        assert face["front"]["html"] == f'<img src="{shown}" alt="">'
+
+
+@pytest.mark.parametrize(
+    "side",
+    [
+        "<ul><li><div>one</div><div>two</div></li><li><p>three</p></li></ul>",
+        ("<ul><li><b>one<li>two</ul>", "<ul><li><b>one</b></li><li>two</li></ul>"),
+        (
+            "<ul><li>one<ul><li>two</ul><li>three</ul>",
+            "<ul><li>one<ul><li>two</li></ul></li><li>three</li></ul>",
+        ),
+        ("<ul><li><div>one</ul>two", "<ul><li><div>one</div></li></ul><br>two"),
+    ],
+)
+def test_lists_keep_their_lines(collection: Collection, side) -> None:
+    written, shown = (side, side) if isinstance(side, str) else side
+    face = _basic(collection, written, "x")
+    assert (face["kind"], face["front"]["html"]) == ("plain", shown)
+
+
+def test_a_typed_answer_is_shown_without_its_sound(collection: Collection) -> None:
+    [face] = _faces(collection, "Basic (type in the answer)", "listen", "hello [sound:a.mp3]")
+    assert face["back"]["html"].endswith("<hr id=answer>\n\nhello")
