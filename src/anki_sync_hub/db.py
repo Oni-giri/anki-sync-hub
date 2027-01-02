@@ -267,6 +267,14 @@ class Database:
             ).fetchall()
         return [(row["username"], row["password_hash"]) for row in rows]
 
+    def study_host_key(self, user_id: int) -> str | None:
+        """The sync credentials of an account, or None if it is missing or switched off."""
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT host_key FROM sync_users WHERE id = ? AND enabled = 1", (user_id,)
+            ).fetchone()
+        return None if row is None else row["host_key"]
+
     def sync_username(self, user_id: int) -> str | None:
         with self.connect() as db:
             row = db.execute("SELECT username FROM sync_users WHERE id = ?", (user_id,)).fetchone()

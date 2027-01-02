@@ -52,6 +52,10 @@ class SyncUserEnabledUpdate(BaseModel):
     enabled: bool
 
 
+class StudyTimezone(BaseModel):
+    timezone: str = Field(min_length=1, max_length=64)
+
+
 class MCPTokenCreate(BaseModel):
     sync_user_id: int = Field(gt=0)
     name: str = Field(min_length=1, max_length=80)

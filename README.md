@@ -98,7 +98,13 @@ Available endpoints:
 Loopback integration tests start a real official sync server and are opt-in:
 
 ```bash
-RUN_NETWORK_TESTS=1 .venv/bin/pytest tests/test_sync_integration.py
+RUN_NETWORK_TESTS=1 .venv/bin/pytest tests/test_sync_integration.py tests/test_study_sync.py
+```
+
+To check that the day starts at 4:00 in the built image, in winter and in summer:
+
+```bash
+docker build --tag hub:test . && tests/container/run.sh hub:test
 ```
 
 ### Editing and deleting

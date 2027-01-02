@@ -40,6 +40,7 @@ from .schemas import (
     ObjectId,
 )
 from .security import hash_token
+from .study import StudyService
 from .study_api import StudyKeyMiddleware, create_study_api
 
 CURRENT_PRINCIPAL: contextvars.ContextVar[MCPPrincipal | None] = contextvars.ContextVar(
@@ -600,7 +601,8 @@ def create_mcp_app(settings: Settings | None = None) -> ASGIApp:
         max_request_body_size=MAX_MCP_BODY_BYTES,
     )
 
-    study_api = create_study_api(database)
+    study = StudyService(settings.study_dir, settings.sync_internal_url, database)
+    study_api = create_study_api(database, study)
 
     @asynccontextmanager
     async def lifespan(_app: Starlette):

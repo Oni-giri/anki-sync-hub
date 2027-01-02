@@ -10,7 +10,7 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from anki_sync_hub import cli, mcp_server
+from anki_sync_hub import cli, mcp_server, study
 from anki_sync_hub.config import Settings
 from anki_sync_hub.db import Database
 from anki_sync_hub.main import SESSION_COOKIE, create_app
@@ -254,13 +254,36 @@ def test_study_routes_start_and_stop_with_the_service(tmp_path: Path, monkeypatc
         yield
         events.append("stop")
 
-    monkeypatch.setattr(
-        mcp_server, "create_study_api", lambda _database: FastAPI(lifespan=lifespan)
-    )
+    monkeypatch.setattr(mcp_server, "create_study_api", lambda *_args: FastAPI(lifespan=lifespan))
     with TestClient(create_mcp_app(_settings(tmp_path))) as client:
         assert client.get("/health").status_code == 200
         assert events == ["start"]
     assert events == ["start", "stop"]
+
+
+def test_time_zone_is_checked_and_stored(hub: TestClient, monkeypatch) -> None:
+    applied = []
+    monkeypatch.setattr(study, "_apply_timezone", applied.append)
+    for body in ({"timezone": "Mars/Base"}, {"timezone": "../UTC"}, {"timezone": ""}, {}):
+        response = hub.put("/api/study/timezone", headers=ORIGIN, json=body)
+        assert response.status_code == 422, body
+    assert hub.get("/api/study/accounts").json()["timezone"] is None
+
+    for _ in range(2):
+        response = hub.put("/api/study/timezone", headers=ORIGIN, json={"timezone": "Europe/Riga"})
+        assert response.json() == {"timezone": "Europe/Riga"}
+    assert hub.get("/api/study/accounts").json()["timezone"] == "Europe/Riga"
+    assert applied == ["Europe/Riga"]
+
+
+def test_no_study_code_can_upload_a_collection() -> None:
+    files = list(Path(study.__file__).parent.glob("study*.py"))
+    assert len(files) >= 2
+    for file in files:
+        code = re.sub(r"\s", "", file.read_text())
+        assert "upload=True" not in code, file
+        # Any other way to ask for a full sync must say that it is a download.
+        assert code.count("full_upload_or_download(") == code.count("upload=False"), file
 
 
 def test_study_page_needs_the_session_and_has_its_own_policy(hub: TestClient) -> None:
