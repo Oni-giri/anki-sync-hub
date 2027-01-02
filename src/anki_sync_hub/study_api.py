@@ -4,18 +4,21 @@ from __future__ import annotations
 
 import hmac
 from contextlib import asynccontextmanager
+from typing import Annotated
 
 import anyio
-from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import __version__
+from . import __version__, study_review
 from .db import Database
-from .schemas import StudyTimezone
-from .study import StudyService
+from .schemas import StudyAnswer, StudySeen, StudyTimezone, StudyUndo
+from .study import StudyConflict, StudyNotFound, StudyService, StudyUnavailable
 
 STUDY_PREFIX = "/internal/study"
+# A deck and its subdecks. Without it, all decks.
+DeckQuery = Annotated[int | None, Query(alias="deck", ge=1)]
 
 
 class StudyKeyMiddleware:
@@ -67,6 +70,16 @@ def create_study_api(database: Database, study: StudyService) -> FastAPI:
     )
     router = APIRouter(prefix=STUDY_PREFIX)
 
+    def failed(status_code: int):
+        async def respond(_request: Request, error: Exception) -> JSONResponse:
+            return JSONResponse({"detail": str(error)}, status_code=status_code)
+
+        return respond
+
+    api.add_exception_handler(StudyNotFound, failed(404))
+    api.add_exception_handler(StudyConflict, failed(409))
+    api.add_exception_handler(StudyUnavailable, failed(503))
+
     @router.get("/accounts")
     def accounts() -> dict[str, object]:
         timezone = database.runtime_state("timezone")
@@ -86,6 +99,53 @@ def create_study_api(database: Database, study: StudyService) -> FastAPI:
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
         return {"timezone": payload.timezone}
+
+    # Each route blocks on its account's lock and on the sync server, so none of them is async.
+
+    @router.get("/accounts/{account_id}/next")
+    def next_card(account_id: int, deck: DeckQuery = None) -> dict[str, object]:
+        with study.open(account_id) as session:
+            return study_review.next_card(session, deck)
+
+    @router.post("/accounts/{account_id}/answers")
+    def answer(account_id: int, payload: StudyAnswer, deck: DeckQuery = None):
+        with study.open(account_id) as session:
+            try:
+                return study_review.answer(
+                    session,
+                    deck,
+                    answer_id=payload.answer_id,
+                    card_id=payload.card_id,
+                    reps=payload.reps,
+                    rating=payload.rating,
+                    taken=payload.taken_ms,
+                )
+            except StudyConflict as error:
+                current = study_review.current_card(session, deck)
+                return JSONResponse({"detail": str(error)} | current, status_code=409)
+
+    @router.post("/accounts/{account_id}/undo")
+    def undo(
+        account_id: int, payload: StudyUndo | None = None, deck: DeckQuery = None
+    ) -> dict[str, object]:
+        with study.open(account_id) as session:
+            return study_review.undo(session, deck, payload.answer_id if payload else None)
+
+    @router.post("/accounts/{account_id}/sync")
+    def push(account_id: int) -> dict[str, object]:
+        study.push(account_id)
+        with study.open(account_id) as session:
+            return study_review.sync_state(session)
+
+    @router.post("/accounts/{account_id}/seen")
+    def seen(account_id: int, payload: StudySeen) -> dict[str, object]:
+        study.acknowledge(
+            account_id,
+            skipped_answers=payload.skipped_answers,
+            lost_changes=payload.lost_changes,
+        )
+        with study.open(account_id) as session:
+            return study_review.sync_state(session)
 
     api.include_router(router)
     return api
