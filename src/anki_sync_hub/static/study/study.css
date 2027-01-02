@@ -1469,7 +1469,7 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
   padding: 12px 28px 22px;
   background: var(--om-surface);
 }
-.ak-edit-form .ak-trouble {
+:is(.ak-form, .ak-edit-form) .ak-trouble {
   flex: 1 0 100%;
   color: var(--om-tone-fg);
 }
@@ -2057,6 +2057,7 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
     inline-size: 100%;
   }
   .ak .ak-seg > .om-tab {
+    min-block-size: 44px;
     flex: 1;
   }
   .ak-foot {

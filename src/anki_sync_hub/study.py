@@ -155,6 +155,8 @@ class StudySession:
         self.steps: deque[UndoStep] = deque(maxlen=UNDO_STEPS)
         self.responses: OrderedDict[str, dict[str, object]] = OrderedDict()
         self.undone: UndoStep | None = None
+        # Notes the app has added since the service started, by the name of their request.
+        self.added: dict[str, int] = {}
 
     @property
     def pending(self) -> bool:

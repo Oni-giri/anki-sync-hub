@@ -11,11 +11,20 @@ from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
 from starlette.responses import FileResponse, JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import __version__, study_decks, study_notes, study_review, study_stats
+from . import (
+    __version__,
+    study_adding,
+    study_decks,
+    study_notes,
+    study_review,
+    study_stats,
+)
 from .db import Database
 from .media import served_type
 from .schemas import (
+    StudyAdd,
     StudyAnswer,
+    StudyNewNote,
     StudyNewPerDay,
     StudyNoteEdit,
     StudySeen,
@@ -202,6 +211,37 @@ def create_study_api(database: Database, study: StudyService) -> FastAPI:
         with study.open(account_id) as session:
             study.change(session, study_decks.set_new_per_day(deck_id, payload.value))
             return study_decks.deck(session, deck_id)
+
+    @router.get("/accounts/{account_id}/adding")
+    def adding(account_id: int) -> dict[str, object]:
+        with study.open(account_id) as session:
+            return study_adding.options(session)
+
+    @router.get("/accounts/{account_id}/duplicate")
+    def duplicate(
+        account_id: int, front: Annotated[str, Query(max_length=2000)]
+    ) -> dict[str, object]:
+        with study.open(account_id) as session:
+            found = study_adding.duplicate(session.collection, front)
+            return {"deck": found} | study_review.sync_state(session)
+
+    @router.post("/accounts/{account_id}/preview")
+    def preview(account_id: int, payload: StudyNewNote) -> dict[str, object]:
+        with study.open(account_id) as session:
+            cards = study_adding.preview(session, **payload.model_dump())
+            return cards | study_review.sync_state(session)
+
+    @router.post("/accounts/{account_id}/notes")
+    def add_note(account_id: int, payload: StudyAdd) -> dict[str, object]:
+        with study.open(account_id) as session:
+            added = study.change(session, study_adding.add(session, **payload.model_dump()))
+            return added | study_review.sync_state(session)
+
+    @router.delete("/accounts/{account_id}/notes/{note_id}")
+    def take_back(account_id: int, note_id: int) -> dict[str, object]:
+        with study.open(account_id) as session:
+            left = study.change(session, study_adding.take_back(session, note_id))
+            return left | study_review.sync_state(session)
 
     @router.get("/accounts/{account_id}/notes/{note_id}")
     def note(account_id: int, note_id: int) -> dict[str, object]:

@@ -5,6 +5,7 @@ import {
   useLoad, useState,
 } from "./lib.js";
 import { Empty, Icon, Notice, Toast, Waiting } from "./parts.js";
+import { Add } from "./add.js";
 import { Decks } from "./decks.js";
 import { Done } from "./done.js";
 import { Review } from "./review.js";
@@ -15,6 +16,7 @@ const NAME = "Study";
 const SCREENS = [
   { name: "Today", path: "/study", icon: "chart-no-axes-column" },
   { name: "Decks", path: "/study/decks", icon: "layers" },
+  { name: "Add", path: "/study/add", icon: "plus" },
 ];
 
 const city = (zone) => zone.split("/").at(-1).replaceAll("_", " ");
@@ -132,6 +134,7 @@ function Account({ accounts, account, onAccount }) {
     if (path === "/study") return html`<${Today} hub=${hub} load=${today} />`;
     const opened = path.match(/^\/study\/decks(?:\/(\d+))?$/);
     if (opened) return html`<${Decks} hub=${hub} load=${today} deck=${opened[1] ? Number(opened[1]) : null} />`;
+    if (path === "/study/add") return html`<${Add} hub=${hub} deck=${deck} />`;
     if (path === "/study/done") {
       return html`<${Done} hub=${hub} since=${Number(address.searchParams.get("since")) || 0} deck=${deck} />`;
     }
