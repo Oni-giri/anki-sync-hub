@@ -90,11 +90,14 @@ class Site:
         page = context.new_page()
         page.set_default_timeout(8000)
         page.on("pageerror", lambda error: self.errors.append(str(error)))
-        page.on(
-            "console",
-            lambda message: message.type == "error" and self.errors.append(message.text),
-        )
+        page.on("console", self._listen)
         return page
+
+    def _listen(self, message) -> None:
+        # WebKit says this whenever a card's frame keeps a script from running, as it should.
+        sandboxed = message.text.startswith("Blocked script execution in 'about:srcdoc'")
+        if message.type == "error" and not sandboxed:
+            self.errors.append(message.text)
 
     def close(self) -> None:
         for context in self.contexts:

@@ -4,29 +4,17 @@ from __future__ import annotations
 
 import re
 import time
-from contextlib import suppress
 
 import pytest
 import study_samples
-from anki import errors as anki_errors
 from anki.collection import Collection
-from browser_tools import until
+from browser_tools import synced, until
 from playwright.sync_api import expect
 from study_hub import ALICE
 
 
 def _ratings(site) -> list[int]:
-    """What another Anki client gets."""
-    phone = site.hub.phones[0]
-    deadline = time.monotonic() + 8
-    while True:
-        # The sync server refuses a client while the app is syncing.
-        with suppress(anki_errors.SyncError):
-            site.hub.sync(phone)
-        found = phone.db.list("SELECT ease FROM revlog ORDER BY id")
-        if found or time.monotonic() > deadline:
-            return found
-        time.sleep(0.1)
+    return synced(site, lambda phone: phone.db.list("SELECT ease FROM revlog ORDER BY id"))
 
 
 def _front(page):
