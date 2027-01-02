@@ -55,7 +55,8 @@ function Sounds({ addresses, label }) {
 function useImages(element, arriving) {
   const coming = useRef(arriving);
   coming.current = arriving;
-  useEffect(() => {
+  // Before the browser draws the card, because an image can fail at once.
+  useLayoutEffect(() => {
     const card = element.current;
     const timers = new Set();
     const missing = (event) => {
