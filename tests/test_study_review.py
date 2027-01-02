@@ -168,7 +168,7 @@ def test_a_wrong_card_changes_nothing_and_keeps_undo(hub: Hub, app) -> None:
             "answers", study_app.request(second, 3) | {"cardId": wrong}, status=409
         )
         assert refused.pop("detail")
-        assert refused == second
+        assert refused | {"now": second["now"]} == second
     with study_app.service.open(ALICE) as session:
         assert len(reviews(session.collection)) == 1
     undone = study_app.post("undo", {"answerId": second["undo"]["answerId"]})
@@ -204,7 +204,7 @@ def test_undo_works_across_two_decks_and_ends_at_a_sync(hub: Hub, app) -> None:
         turn = study_app.post("undo", request)
         assert (turn["card"], turn["undo"]) == (expected["card"], expected["undo"])
         # The first response can get lost, and the request comes again.
-        assert study_app.post("undo", request) == turn
+        assert study_app.post("undo", request) | {"now": turn["now"]} == turn
     with study_app.service.open(ALICE) as session:
         assert reviews(session.collection) == []
     study_app.post("undo", status=409)
