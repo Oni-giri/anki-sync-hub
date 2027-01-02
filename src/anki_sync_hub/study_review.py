@@ -22,6 +22,7 @@ from .study import (
     build_answer,
     scheduling_states,
 )
+from .study_cards import card_face
 
 # For requests that are sent again.
 KEPT_RESPONSES = 50
@@ -30,6 +31,11 @@ KEPT_RESPONSES = 50
 _ISOLATES = str.maketrans("", "", "\u2068\u2069")
 _TIME = re.compile(r"(<?)([\d.]+)(s|m|h|d|mo|y)")
 _UNITS = {"s": "sec", "m": "min", "h": "hour", "d": "day", "mo": "month", "y": "year"}
+
+
+def media_url(account_id: int) -> str:
+    """Where the browser finds the files of an account."""
+    return f"/api/study/accounts/{account_id}/media/"
 
 
 def _spoken(label: str) -> str:
@@ -87,6 +93,10 @@ def done_today(session: StudySession, deck_id: int | None) -> int:
 
 def next_card(session: StudySession, deck_id: int | None) -> dict[str, object]:
     """Hand out the next card of one deck, or of all decks in order."""
+    return _next(session, deck_id) | _since(session)
+
+
+def _next(session: StudySession, deck_id: int | None) -> dict[str, object]:
     collection = session.collection
     node = _deck_node(session, deck_id)
     session.handed = None
@@ -114,6 +124,10 @@ def next_card(session: StudySession, deck_id: int | None) -> dict[str, object]:
 
 def current_card(session: StudySession, deck_id: int | None) -> dict[str, object]:
     """Hand out the card that the user should be looking at."""
+    return _current(session, deck_id) | _since(session)
+
+
+def _current(session: StudySession, deck_id: int | None) -> dict[str, object]:
     handed = session.handed
     # Another client can have changed it, and another tab can have asked for another deck.
     if handed is not None and session.collection.db.scalar(
@@ -122,7 +136,7 @@ def current_card(session: StudySession, deck_id: int | None) -> dict[str, object
         handed.modified,
     ):
         return _hand_out_again(session, deck_id, handed.card_id)
-    return next_card(session, deck_id)
+    return _next(session, deck_id)
 
 
 def _times_answered(session: StudySession, card: Card) -> int:
@@ -146,7 +160,7 @@ def answer(
     """Save an answer and hand out the next card."""
     if answer_id in session.responses:
         # The first response got lost on its way.
-        return session.responses[answer_id] | sync_state(session)
+        return session.responses[answer_id] | _since(session)
     # An unknown deck must be refused before anything changes.
     _deck_node(session, deck_id)
     collection, handed = session.collection, session.handed
@@ -175,11 +189,10 @@ def answer(
     collection.sched.answer_card(build_answer(collection, card, states, rating, taken))
     session.steps.append(UndoStep(answer_id, card_id, rating))
     session.undone = None
-    response = next_card(session, deck_id)
-    session.responses[answer_id] = response
+    turn = session.responses[answer_id] = _next(session, deck_id)
     if len(session.responses) > KEPT_RESPONSES:
         session.responses.popitem(last=False)
-    return response
+    return turn | _since(session)
 
 
 def undo(session: StudySession, deck_id: int | None, answer_id: str | None) -> dict[str, object]:
@@ -204,7 +217,7 @@ def undo(session: StudySession, deck_id: int | None, answer_id: str | None) -> d
         if step.card_id:
             break
     session.undone = step
-    return _hand_out_again(session, deck_id, step.card_id)
+    return _hand_out_again(session, deck_id, step.card_id) | _since(session)
 
 
 def _last_answer(session: StudySession) -> UndoStep | None:
@@ -230,6 +243,7 @@ def _hand_out(
             "deckName": collection.decks.name(card.did),
             "reps": reps,
             "times": [_spoken(label) for label in collection.sched.describe_next_states(states)],
+            **card_face(card, media_url(session.account_id)),
         }
     }
 
@@ -241,7 +255,6 @@ def _count(node) -> int:
 def _shape(session: StudySession, deck_id: int | None, state: str) -> dict[str, object]:
     node = _deck_node(session, deck_id)
     nodes = node.children if deck_id is None else [node]
-    last = _last_answer(session)
     return {
         "state": state,
         "counts": {
@@ -250,8 +263,14 @@ def _shape(session: StudySession, deck_id: int | None, state: str) -> dict[str, 
             "new": sum(node.new_count for node in nodes),
             "done": done_today(session, deck_id),
         },
-        "undo": {"rating": last.rating, "answerId": last.answer_id} if last else None,
-    } | sync_state(session)
+    }
+
+
+def _since(session: StudySession) -> dict[str, object]:
+    """What can change after an answer, so that a repeated request must not get the old state."""
+    last = _last_answer(session)
+    undo = {"rating": last.rating, "answerId": last.answer_id} if last else None
+    return {"undo": undo} | sync_state(session)
 
 
 def sync_state(session: StudySession) -> dict[str, object]:
@@ -263,6 +282,9 @@ def sync_state(session: StudySession) -> dict[str, object]:
         "syncFailed": session.failed,
         "noCards": session.server_is_empty or session.collection.is_empty(),
     }
+    files = session.media_progress()
+    if files is not None:
+        state["gettingMedia"] = files
     if session.saved.skipped_answers:
         state["skippedAnswers"] = session.saved.skipped_answers
     if session.saved.lost_changes:

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import threading
 import time
@@ -18,6 +19,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from urllib.parse import unquote
 from zoneinfo import available_timezones
 
 from anki import errors as anki_errors
@@ -138,6 +140,7 @@ class StudySession:
         # The server has another collection now, so nothing from this copy can be sent.
         self.needs_download = False
         self.slow = False
+        self.media_started = float("-inf")
         self.synced_at: int | None = None
         self.used = self.attempted = self.synced = float("-inf")
         # The day the engine has made its queue for.
@@ -162,12 +165,38 @@ class StudySession:
     def never_synced(self) -> bool:
         return not self.collection.db.scalar("SELECT ls FROM col")
 
+    @property
+    def media_dir(self) -> Path:
+        return self.path.with_suffix(".media")
+
     def open(self) -> None:
+        if not self.media_dir.exists():
+            # Anki would take missing files for deleted ones, and delete them on the server too.
+            self.path.with_suffix(".media.db2").unlink(missing_ok=True)
         self.collection = Collection(str(self.path))
+
+    def media_progress(self) -> int | None:
+        """How many files came so far, or nothing if none are on their way."""
+        try:
+            status = self.collection.media_sync_status()
+        except anki_errors.AnkiException as error:
+            # It says so only once. The next sync goes on from there.
+            self.media_started = float("-inf")
+            LOGGER.warning(
+                "Media sync failed for account %d: %s", self.account_id, type(error).__name__
+            )
+            return None
+        if not status.active:
+            return None
+        # For example "Added: 120↑ 4↓".
+        match = re.search(r"(\d+)\D*↓", status.progress.added)
+        return int(match[1]) if match else 0
 
     def close(self) -> None:
         collection, self.collection = self.collection, None
         self.day = self.handed = self.undone = None
+        # This cuts a download of images off. Opening it again goes on with that.
+        self.media_started = float("-inf")
         self.steps.clear()
         if collection is not None:
             collection.close()
@@ -269,7 +298,10 @@ class StudyService:
         )
         if due and now - session.attempted >= RETRY_AFTER_SECONDS:
             self._open_or_sync(session, host_key)
-        if idle >= CLOSE_AFTER_SECONDS and not session.pending:
+        if idle < CLOSE_AFTER_SECONDS or session.pending or session.collection is None:
+            return
+        # Closing would stop the files that are on their way.
+        if session.media_progress() is None:
             session.close()
 
     # Using a collection
@@ -336,6 +368,19 @@ class StudyService:
             if not session.failed:
                 self._sync(session, host_key)
             return result
+
+    def media_file(self, account_id: int, name: str) -> Path | None:
+        """Find a file of a card. This needs no lock, so a sync doesn't hold images up."""
+        self._host_key(account_id)
+        folder = self._session(account_id).media_dir.resolve()
+        # In a card, a name can be written with or without percent signs.
+        for candidate in (name, unquote(name)):
+            if candidate in {"", ".", ".."} or any(char in candidate for char in "/\\\0"):
+                continue
+            path = (folder / candidate).resolve()
+            if path.parent == folder and path.is_file():
+                return path
+        return None
 
     def set_timezone(self, name: str) -> None:
         """Choose where the day starts at 4:00, for all accounts."""
@@ -427,8 +472,18 @@ class StudyService:
             session.synced_at = int(time.time())
             session.synced = self._clock()
             wait_for_new_timestamp(session.collection)
+            self._sync_media(session, auth)
         session.count_unsent()
         return result
+
+    def _sync_media(self, session: StudySession, auth: SyncAuth) -> None:
+        """Get new images and sounds in the background. Anki's engine has its own thread for it."""
+        now = self._clock()
+        if session.server_is_empty or now - session.media_started < PULL_AFTER_SECONDS:
+            return
+        if session.media_progress() is None:
+            session.media_started = now
+            session.collection.sync_media(auth)
 
     def _exchange(self, session: StudySession, auth: SyncAuth, *, again: int = 2) -> str:
         # A restart can have interrupted this.
@@ -534,6 +589,11 @@ class StudyService:
 def scheduling_states(collection: Collection, card_id: int) -> SchedulingStates:
     """What each answer would do to a card, wherever it is in the queue."""
     return collection._backend.get_scheduling_states(card_id)
+
+
+def stock_style(collection: Collection, stock_kind: int) -> str:
+    """The style that Anki gives one of its own note types. The kinds count from 1."""
+    return json.loads(collection._backend.get_stock_notetype_legacy(stock_kind - 1))["css"]
 
 
 def _replay_answer(

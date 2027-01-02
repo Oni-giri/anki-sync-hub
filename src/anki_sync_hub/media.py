@@ -168,6 +168,11 @@ def prepare_media(filename: str, data: bytes) -> tuple[str, str]:
     return f"{stem}{extensions[0]}", _MIME_TYPES[extensions[0]]
 
 
+def served_type(filename: str) -> str | None:
+    """The type of a file that a browser may show or play, from its name."""
+    return _MIME_TYPES.get(PurePosixPath(filename).suffix.lower())
+
+
 def field_text(filename: str, mime_type: str) -> str:
     """Return the text that shows or plays a stored file when placed in a note field."""
     # Anki strips double quotes and angle brackets from names. Apostrophes must stay as they

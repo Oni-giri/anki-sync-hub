@@ -25,6 +25,7 @@ dev = [
   "pytest-asyncio>=0.25,<1",
   "ruff>=0.11,<1",
 ]
+browser = ["playwright>=1.60,<2"]
 
 [project.scripts]
 anki-sync-hub = "anki_sync_hub.cli:main"
