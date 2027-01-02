@@ -14,7 +14,7 @@ import re
 import shutil
 import threading
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import asdict, dataclass, field
@@ -26,7 +26,11 @@ from anki import errors as anki_errors
 from anki import sync_pb2
 from anki.cards import Card
 from anki.collection import Collection
-from anki.consts import QUEUE_TYPE_SUSPENDED
+from anki.consts import (
+    QUEUE_TYPE_MANUALLY_BURIED,
+    QUEUE_TYPE_SIBLING_BURIED,
+    QUEUE_TYPE_SUSPENDED,
+)
 from anki.scheduler.v3 import CardAnswer, SchedulingStates
 from anki.stats_pb2 import GraphsResponse
 from anki.sync import SyncAuth
@@ -46,6 +50,8 @@ TICK_SECONDS = 5
 # Anki's engine looks up the time zone at most once a second in each thread. A collection that is
 # opened sooner after a change would still use the old one.
 TIMEZONE_CACHE_SECONDS = 1.1
+# The engine's own limit.
+UNDO_STEPS = 30
 
 
 class StudyNotFound(RuntimeError):
@@ -68,7 +74,8 @@ class SavedState:
     # Changes other than answers that wait to be sent. Their cards can't tell them from answers.
     changes: int = 0
     # While the copy is replaced: the schema time it had, and its unsent answers. Each has the time
-    # in milliseconds, the card, the rating and the milliseconds taken.
+    # in milliseconds, the card, the rating, the milliseconds taken, and whether the card was only
+    # looked at in a filtered deck that doesn't reschedule.
     replaced_schema: int | None = None
     answers: list[list[int]] = field(default_factory=list)
     # What a replaced copy has cost, until the app has shown it.
@@ -137,10 +144,12 @@ class StudySession:
         self.media_started = float("-inf")
         self.synced_at: int | None = None
         self.used = self.attempted = self.synced = float("-inf")
+        # The day the engine has made its queue for.
+        self.day: int | None = None
         # The review itself.
         self.handed: HandedCard | None = None
-        self.steps: list[UndoStep] = []
-        self.answer_ids: deque[str] = deque(maxlen=50)
+        self.steps: deque[UndoStep] = deque(maxlen=UNDO_STEPS)
+        self.responses: OrderedDict[str, dict[str, object]] = OrderedDict()
         self.undone: UndoStep | None = None
 
     @property
@@ -185,12 +194,23 @@ class StudySession:
 
     def close(self) -> None:
         collection, self.collection = self.collection, None
-        self.handed = self.undone = None
+        self.day = self.handed = self.undone = None
         self.steps.clear()
         # Closing stops the files that are on their way. They go on when it is opened again.
         self.media_started = float("-inf")
         if collection is not None:
             collection.close()
+
+    def refresh(self) -> None:
+        """Follow what ended the engine's undo history: a sync, or a new day."""
+        today = self.collection.sched.today
+        if today != self.day:
+            # The engine sees a new day when it makes its queue. If that happened while it undoes
+            # an answer, it would panic, and the collection could not even be closed.
+            self.collection.sched.get_queued_cards(fetch_limit=0)
+            self.day = today
+        if not self.collection.undo_status().undo:
+            self.steps.clear()
 
 
 class StudyService:
@@ -307,6 +327,7 @@ class StudyService:
                 or (fresh and stale and not session.pending)
             ):
                 self._open_or_sync(session, host_key)
+            session.refresh()
             session.used = self._clock()
             try:
                 yield session
@@ -317,9 +338,13 @@ class StudyService:
     def push(self, account_id: int) -> None:
         """Send the answers now, for example because the user leaves the review."""
         with self.open(account_id) as session:
-            # After a failure, opening has just tried again.
-            if session.pending and not session.failed:
-                self._sync(session, self._host_key(account_id))
+            self.send(session)
+
+    def send(self, session: StudySession) -> None:
+        """Send the answers of a session that is open."""
+        # After a failure, opening has just tried again.
+        if session.pending and not session.failed:
+            self._sync(session, self._host_key(session.account_id))
 
     def change[T](self, account_id: int, operation: Callable[[Collection], T]) -> T:
         """Make any change other than an answer, and send it at once.
@@ -356,15 +381,6 @@ class StudyService:
             if path.parent == folder and path.is_file():
                 return path
         return None
-
-    def acknowledge(self, account_id: int, *, skipped_answers: int, lost_changes: int) -> None:
-        """Forget losses that the app has shown."""
-        with self.open(account_id) as session:
-            saved = session.saved
-            saved.save(
-                skipped_answers=max(0, saved.skipped_answers - skipped_answers),
-                lost_changes=max(0, saved.lost_changes - lost_changes),
-            )
 
     def set_timezone(self, name: str) -> None:
         """Choose where the day starts at 4:00, for all accounts."""
@@ -469,7 +485,7 @@ class StudyService:
             session.media_started = now
             session.collection.sync_media(auth)
 
-    def _exchange(self, session: StudySession, auth: SyncAuth) -> str:
+    def _exchange(self, session: StudySession, auth: SyncAuth, *, again: int = 2) -> str:
         # A restart can have interrupted this.
         self._replay(session)
         collection = session.collection
@@ -499,7 +515,7 @@ class StudyService:
             session.saved.save(
                 replaced_schema=collection.db.scalar("SELECT scm FROM col"),
                 answers=collection.db.all(
-                    "SELECT id, cid, ease, time FROM revlog "
+                    "SELECT id, cid, ease, time, type = 3 AND factor = 0 FROM revlog "
                     "WHERE usn = -1 AND ease BETWEEN 1 AND 4 ORDER BY id"
                 ),
             )
@@ -507,7 +523,10 @@ class StudyService:
         session.needs_download = False
         self._replay(session)
         session.count_unsent()
-        return self._exchange(session, auth) if session.unsent else "replaced"
+        if not session.unsent:
+            return "replaced"
+        # Another client can replace the collection again, but not without end.
+        return self._exchange(session, auth, again=again - 1) if again else "failed"
 
     def _replay(self, session: StudySession) -> None:
         """Give the unsent answers of a replaced copy to the new one.
@@ -583,25 +602,38 @@ def stock_style(collection: Collection, stock_kind: int) -> str:
 
 
 def _replay_answer(
-    collection: Collection, answered_at: int, card_id: int, rating: int, taken: int
+    collection: Collection, answered_at: int, card_id: int, rating: int, taken: int, preview: int
 ) -> bool:
     """Answer a card again as it was answered then. Tell whether the collection has the answer."""
     if collection.db.scalar("SELECT 1 FROM revlog WHERE id = ? AND cid = ?", answered_at, card_id):
         return True
-    newer = "SELECT 1 FROM revlog WHERE cid = ? AND id > ? AND ease > 0"
+    # Answers, and "Forget" or "Set due date". A change of the FSRS settings (5) decides nothing.
+    newer = "SELECT 1 FROM revlog WHERE cid = ? AND id > ? AND type != 5"
     if collection.db.scalar(newer, card_id, answered_at):
         return False
     try:
         card = collection.get_card(card_id)
     except anki_errors.NotFoundError:
         return False
-    suspended = card.queue == QUEUE_TYPE_SUSPENDED
-    answer = build_answer(collection, card, scheduling_states(collection, card_id), rating, taken)
+    states = scheduling_states(collection, card_id)
+    if states.current.filtered.HasField("preview"):
+        if not preview:
+            # Another client put it in a deck that doesn't reschedule, where this would not count.
+            collection.set_deck([card_id], card.odid)
+            card.load()
+            states = scheduling_states(collection, card_id)
+    elif preview:
+        # The card has left that deck, so this would schedule it.
+        return False
+    queue = card.queue
+    answer = build_answer(collection, card, states, rating, taken)
     answer.answered_at_millis = answered_at
     collection.sched.answer_card(answer)
-    if suspended:
-        # Another client paused it, and an answer would end that.
+    # Another client may have set it aside, and an answer ends that.
+    if queue == QUEUE_TYPE_SUSPENDED:
         collection.sched.suspend_cards([card_id])
+    elif queue in (QUEUE_TYPE_MANUALLY_BURIED, QUEUE_TYPE_SIBLING_BURIED):
+        collection.sched.bury_cards([card_id], manual=queue == QUEUE_TYPE_MANUALLY_BURIED)
     return True
 
 

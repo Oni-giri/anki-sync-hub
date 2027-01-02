@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from anki import errors as anki_errors
+from anki import sync_pb2
 from anki.collection import Collection
 from study_hub import ALICE, Hub, answer, reviews, study
 from test_sync_integration import _replace_server_collection
@@ -747,3 +748,27 @@ def test_unknown_time_zones_are_refused(hub: Hub) -> None:
         with pytest.raises(ValueError, match="Unknown time zone"):
             service.set_timezone(name)
     assert hub.database.runtime_state("timezone") is None
+
+
+def test_a_server_that_always_wants_a_download_is_left_alone(hub: Hub, monkeypatch) -> None:
+    hub.phone(notes=2)
+    service = hub.service()
+    study(service, 3)
+    downloads = []
+
+    def full_sync(self, _auth, **_options):
+        return sync_pb2.SyncCollectionResponse(required=sync_pb2.SyncCollectionResponse.FULL_SYNC)
+
+    def replaced(self, **_options):
+        downloads.append(1)
+        self.db.execute("UPDATE col SET scm = scm + 1")
+
+    monkeypatch.setattr(Collection, "sync_collection", full_sync)
+    monkeypatch.setattr(Collection, "full_upload_or_download", replaced)
+    service.push(ALICE)
+    [session] = service._all_sessions()
+    assert (len(downloads), session.failed, session.unsent) == (3, True, 1)
+    monkeypatch.undo()
+    hub.time += 60
+    service.tick()
+    assert (session.failed, session.unsent) == (False, 0)
