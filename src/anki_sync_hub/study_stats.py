@@ -13,7 +13,7 @@ from anki.decks import DeckId
 
 from .study import StudySession, graphs
 from .study_cards import card_words
-from .study_review import cards_left, cards_waiting, deck_counts, in_scope, sync_state
+from .study_review import cards_left, cards_waiting, deck_counts, deck_row, in_scope, sync_state
 
 # A card that comes back in three weeks or later is known well.
 KNOWN_DAYS = 21
@@ -128,14 +128,7 @@ def today(session: StudySession) -> dict[str, object]:
         "counts": counts,
         "minutes": minutes_for(collection, left),
         "decks": [
-            {
-                "id": node.deck_id,
-                "name": node.name,
-                "cards": node.total_including_children,
-                "review": node.review_count,
-                "learning": node.learn_count,
-                "new": node.new_count,
-            }
+            deck_row(node)
             for node in tree.children
             # Anki hides its own default deck in the same way.
             if node.deck_id != 1 or node.total_including_children or len(tree.children) == 1

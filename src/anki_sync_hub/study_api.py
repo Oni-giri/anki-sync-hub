@@ -11,11 +11,18 @@ from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
 from starlette.responses import FileResponse, JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import __version__, study_review, study_stats
+from . import __version__, study_decks, study_notes, study_review, study_stats
 from .db import Database
 from .media import served_type
-from .schemas import StudyAnswer, StudySeen, StudyTimezone, StudyUndo
-from .study import StudyConflict, StudyNotFound, StudyService, StudyUnavailable
+from .schemas import (
+    StudyAnswer,
+    StudyNewPerDay,
+    StudyNoteEdit,
+    StudySeen,
+    StudyTimezone,
+    StudyUndo,
+)
+from .study import StudyConflict, StudyInvalid, StudyNotFound, StudyService, StudyUnavailable
 
 STUDY_PREFIX = "/internal/study"
 # For a file that someone opens by itself. An SVG could run scripts otherwise.
@@ -85,6 +92,7 @@ def create_study_api(database: Database, study: StudyService) -> FastAPI:
 
     api.add_exception_handler(StudyNotFound, failed(404))
     api.add_exception_handler(StudyConflict, failed(409))
+    api.add_exception_handler(StudyInvalid, failed(422))
     api.add_exception_handler(StudyUnavailable, failed(503))
 
     @router.get("/accounts")
@@ -170,6 +178,50 @@ def create_study_api(database: Database, study: StudyService) -> FastAPI:
                 lost_changes=max(0, saved.lost_changes - payload.lost_changes),
             )
             return study_review.sync_state(session)
+
+    @router.get("/accounts/{account_id}/decks/{deck_id}")
+    def deck(account_id: int, deck_id: int) -> dict[str, object]:
+        with study.open(account_id) as session:
+            return study_decks.deck(session, deck_id)
+
+    @router.get("/accounts/{account_id}/decks/{deck_id}/cards")
+    def cards(
+        account_id: int,
+        deck_id: int,
+        search: Annotated[str, Query(max_length=200)] = "",
+        limit: Annotated[int, Query(ge=1, le=50)] = 50,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ) -> dict[str, object]:
+        with study.open(account_id) as session:
+            return study_decks.cards(session, deck_id, search, limit, offset)
+
+    @router.put("/accounts/{account_id}/decks/{deck_id}/new-per-day")
+    def set_new_per_day(
+        account_id: int, deck_id: int, payload: StudyNewPerDay
+    ) -> dict[str, object]:
+        with study.open(account_id) as session:
+            study.change(session, study_decks.set_new_per_day(deck_id, payload.value))
+            return study_decks.deck(session, deck_id)
+
+    @router.get("/accounts/{account_id}/notes/{note_id}")
+    def note(account_id: int, note_id: int) -> dict[str, object]:
+        with study.open(account_id) as session:
+            found = study_notes.read_note(session.collection, note_id)
+            return {"note": found} | study_review.sync_state(session)
+
+    @router.patch("/accounts/{account_id}/notes/{note_id}", response_model=None)
+    def edit_note(
+        account_id: int, note_id: int, payload: StudyNoteEdit
+    ) -> dict[str, object] | JSONResponse:
+        with study.open(account_id) as session:
+            try:
+                edited = study.change(
+                    session, study_notes.edit_note(note_id, payload.mod, payload.fields)
+                )
+            except study_notes.NoteChanged as error:
+                body = {"detail": str(error), "note": error.note}
+                return JSONResponse(body | study_review.sync_state(session), status_code=409)
+            return {"note": edited} | study_review.sync_state(session)
 
     @router.get("/accounts/{account_id}/media/{name:path}")
     def media(account_id: int, name: str) -> FileResponse:

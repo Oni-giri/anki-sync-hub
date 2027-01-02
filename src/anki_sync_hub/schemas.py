@@ -158,6 +158,17 @@ class StudyUndo(StudyModel):
     answer_id: str = Field(min_length=1, max_length=64)
 
 
+class StudyNewPerDay(StudyModel):
+    value: int = Field(strict=True, ge=0, le=9999)
+
+
+class StudyNoteEdit(StudyModel):
+    mod: int = Field(description="From the note, as it was read.")
+    fields: dict[str, Annotated[str, Field(max_length=100_000)]] = Field(
+        min_length=1, max_length=100, description="The fields that change, as they were read."
+    )
+
+
 class StudySeen(StudyModel):
     """Losses that the app has shown to the user."""
 
