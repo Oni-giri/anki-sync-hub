@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Iterable
 
 from anki import sync_pb2
 from anki.collection import Collection
@@ -24,12 +25,12 @@ SYNCED_TABLES = (
 )
 
 
-def has_unsent_changes(collection: Collection) -> bool:
-    """Tell whether Anki skipped a change.
+def has_unsent_changes(collection: Collection, tables: Iterable[str] = SYNCED_TABLES) -> bool:
+    """Tell whether changes wait to be sent. After a sync, this means that Anki skipped them.
 
     It does so if the server was last modified in the same millisecond as the local collection.
     """
-    pending = " UNION ALL ".join(f"SELECT 1 FROM {table} WHERE usn = -1" for table in SYNCED_TABLES)
+    pending = " UNION ALL ".join(f"SELECT 1 FROM {table} WHERE usn = -1" for table in tables)
     return bool(collection.db.scalar(f"SELECT EXISTS ({pending})"))
 
 

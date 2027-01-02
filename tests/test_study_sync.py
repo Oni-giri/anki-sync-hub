@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import shutil
 import signal
@@ -360,6 +361,56 @@ def test_stopping_the_service_sends_answers(hub: Hub) -> None:
     assert len(_reviews(phone)) == 1
 
 
+def test_stopping_the_service_sends_answers_of_closed_collections(hub: Hub) -> None:
+    phone = hub.phone(notes=2)
+    service = hub.service()
+    _study(service, 3)
+    service.set_timezone("Europe/Riga")
+    service.stop()
+    hub.sync(phone)
+    assert len(_reviews(phone)) == 1
+
+    # Left by an earlier run, and stopped again before the first tick.
+    hub.stop_server()
+    service = hub.service()
+    _study(service, 3)
+    service.stop()
+    hub.start_server()
+    restarted = hub.service()
+    restarted.start()
+    restarted.stop()
+    hub.sync(phone)
+    assert len(_reviews(phone)) == 2
+
+
+def test_a_request_during_the_stop_does_not_open_the_collection_again(hub: Hub) -> None:
+    hub.phone(notes=1)
+    service = hub.service()
+    refused = []
+
+    def request() -> None:
+        try:
+            with service.open(ALICE):
+                pass
+        except StudyUnavailable as error:
+            refused.append(str(error))
+
+    stop = threading.Thread(target=service.stop)
+    late = threading.Thread(target=request)
+    with service.open(ALICE) as session:
+        stop.start()
+        assert service._stopping.wait(5)
+        late.start()
+    stop.join()
+    late.join()
+    assert refused == ["The study service is stopping."]
+    assert session.collection is None
+
+    service.start()
+    with service.open(ALICE) as session:
+        assert session.collection.card_count() == 1
+
+
 def test_today_pulls_after_a_minute_but_not_while_answers_wait(hub: Hub) -> None:
     phone = hub.phone(notes=3)
     service = hub.service()
@@ -394,31 +445,106 @@ def test_other_changes_are_sent_at_once(hub: Hub) -> None:
     assert len(_reviews(phone)) == 1
 
 
-def test_a_change_during_a_full_sync_is_reported(hub: Hub) -> None:
+def test_changes_go_to_the_collection_the_server_has_now(hub: Hub) -> None:
+    service = hub.service()
+    with service.open(ALICE) as session:
+        assert session.server_is_empty
+
+    # Anki uploads the first cards, then replaces the collection, and Today is never asked for.
+    phone = hub.phone(notes=2)
+    service.change(ALICE, lambda collection: collection.decks.id("First"))
+    hub.sync(phone)
+    assert phone.decks.id_for_name("First")
+    _replace_server_collection(phone, hub.path, keep_notes=True)
+    service.change(ALICE, lambda collection: collection.decks.id("Second"))
+    with service.open(ALICE) as session:
+        assert (session.pending, session.failed) == (False, False)
+        assert session.collection.decks.id_for_name("Second")
+        assert "Extra" in session.collection.models.field_names(
+            session.collection.models.by_name("Basic")
+        )
+
+    # The server loses everything. Nothing may be changed then, and an answer still waits.
+    _study(service, 3)
+    hub.stop_server()
+    shutil.rmtree(hub.path / "server")
+    hub.start_server()
+    with pytest.raises(StudyConflict, match="Sync from Anki first"):
+        service.change(ALICE, lambda collection: collection.decks.id("Third"))
+    with service.open(ALICE) as session:
+        assert session.collection.decks.id_for_name("Third") is None
+        assert session.unsent == 1
+
+
+def test_a_change_that_was_not_sent_is_kept_and_sent_later(hub: Hub) -> None:
     phone = hub.phone(notes=2)
     service = hub.service()
     with service.open(ALICE):
         pass
-    _replace_server_collection(phone, hub.path, keep_notes=True)
-    with pytest.raises(StudyConflict, match="Nothing was changed"):
-        service.change(ALICE, lambda collection: collection.decks.id("Lost"))
-    with service.open(ALICE) as session:
-        assert session.collection.decks.id_for_name("Lost") is None
-    service.change(ALICE, lambda collection: collection.decks.id("Kept"))
+    hub.stop_server()
+    service.change(ALICE, lambda collection: collection.decks.id("Offline"))
+    service.stop()
+
+    hub.start_server()
+    restarted = hub.service()
+    restarted.start()
+    restarted.tick()
+    hub.sync(phone)
+    assert phone.decks.id_for_name("Offline")
 
 
-def test_answer_in_the_same_millisecond_as_a_sync_is_sent(hub: Hub) -> None:
-    phone = hub.phone(notes=1)
+def test_full_sync_does_not_drop_a_change_that_was_not_sent(hub: Hub) -> None:
+    phone = hub.phone(notes=2)
     service = hub.service()
+
+    def change_while_replaced(collection: Collection) -> None:
+        collection.decks.id("Kept")
+        _replace_server_collection(phone, hub.path, keep_notes=True)
+
+    service.change(ALICE, change_while_replaced)
+    for current in (service, hub.service()):
+        current.start()
+        current.tick()
+        with current.open(ALICE, fresh=True) as session:
+            assert (session.pending, session.failed) == (True, True)
+            assert session.collection.decks.id_for_name("Kept")
+        current.stop()
+
+
+def test_a_rejected_change_does_not_keep_today_from_pulling(hub: Hub) -> None:
+    phone = hub.phone(notes=2)
+    service = hub.service()
+
+    def reject(_collection: Collection) -> None:
+        raise ValueError("rejected")
+
+    with pytest.raises(ValueError, match="rejected"):
+        service.change(ALICE, reject)
+    _answer(phone)
+    hub.sync(phone)
+    hub.time += 60
+    with service.open(ALICE, fresh=True) as session:
+        assert len(_reviews(session.collection)) == 1
+
+
+def test_answer_in_the_same_millisecond_as_a_sync_is_sent(hub: Hub, monkeypatch) -> None:
+    phone = hub.phone(notes=2)
+    service = hub.service()
+    # Both sides have the same modification time after a normal sync, but not after a download.
+    _study(service, 3)
+    service.push(ALICE)
     with service.open(ALICE) as session:
         synced = session.collection.mod
         _answer(session.collection)
         session.collection.db.execute("UPDATE col SET mod = ?", synced)
-    service.push(ALICE)
-    with service.open(ALICE) as session:
-        assert session.unsent == 0
+    with monkeypatch.context() as patch:
+        # It is still the same millisecond when the service finds out.
+        patch.setattr(time, "time_ns", lambda: synced * 1_000_000)
+        service.push(ALICE)
+    # Opening it again would try again.
+    assert (session.unsent, session.failed) == (0, False)
     hub.sync(phone)
-    assert len(_reviews(phone)) == 1
+    assert len(_reviews(phone)) == 2
 
 
 def test_replaced_collection_is_downloaded_and_the_old_copy_kept(hub: Hub) -> None:
@@ -509,6 +635,58 @@ def test_failed_download_leaves_the_copy_usable(hub: Hub, monkeypatch) -> None:
     hub.start_server()
     with service.open(ALICE) as session:
         assert session.unsent == 1
+
+
+def test_full_disk_keeps_the_copy_and_leaves_no_partial_file(hub: Hub, monkeypatch) -> None:
+    phone = hub.phone(notes=2)
+    service = hub.service()
+    with service.open(ALICE):
+        pass
+    _replace_server_collection(phone, hub.path, keep_notes=True)
+
+    def no_space(_source: Path, target: Path) -> None:
+        target.write_bytes(b"partial")
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    hub.time += 60
+    with monkeypatch.context() as patch:
+        patch.setattr(shutil, "copyfile", no_space)
+        with service.open(ALICE, fresh=True) as session:
+            assert session.failed
+            assert session.collection.card_count() == 2
+    assert not list(session.path.parent.glob("previous*"))
+
+    blocked = hub.path / "blocked"
+    blocked.write_bytes(b"not a directory")
+    service = StudyService(blocked, hub.endpoint, hub.database)
+    with pytest.raises(StudyUnavailable), service.open(ALICE):
+        pass
+
+
+def test_a_copy_without_changes_does_not_stay_busy_after_a_restart(hub: Hub) -> None:
+    hub.phone(notes=2)
+    service = hub.service()
+    with service.open(ALICE):
+        pass
+    service.stop()
+    hub.stop_server()
+    shutil.rmtree(hub.path / "server")
+
+    # First the server is down, then it has lost its collection.
+    for server_is_empty in (False, True):
+        if server_is_empty:
+            hub.start_server()
+        restarted = hub.service()
+        restarted.start()
+        restarted.tick()
+        [session] = restarted._all_sessions()
+        assert session.server_is_empty == server_is_empty
+        assert session.failed != server_is_empty
+        assert not session.pending
+        hub.time += 600
+        restarted.tick()
+        assert session.collection is None
+        restarted.stop()
 
 
 def test_switched_off_account_keeps_its_answers(hub: Hub) -> None:

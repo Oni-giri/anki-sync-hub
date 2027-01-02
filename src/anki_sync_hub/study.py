@@ -23,7 +23,12 @@ from anki.collection import Collection
 from anki.sync import SyncAuth
 
 from .db import Database
-from .replica import NORMAL_SYNC_STATES, has_unsent_changes, wait_for_new_timestamp
+from .replica import (
+    NORMAL_SYNC_STATES,
+    SYNCED_TABLES,
+    has_unsent_changes,
+    wait_for_new_timestamp,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -35,6 +40,8 @@ TICK_SECONDS = 5
 # Anki's engine looks up the time zone at most once a second in each thread. A collection that is
 # opened sooner after a change would still use the old one.
 TIMEZONE_CACHE_SECONDS = 1.1
+# Anki marks some of its settings as unsent after every full download.
+DATA_TABLES = tuple(table for table in SYNCED_TABLES if table != "config")
 
 
 class StudyNotFound(RuntimeError):
@@ -61,6 +68,8 @@ class StudySession:
         self.unsent = 0
         # The same for any other change. It is sent at once, so this is only true if that failed.
         self.changed = False
+        # Left by an earlier run. Whether it has unsent changes is not known until it is opened.
+        self.recover = False
         self.failed = False
         self.server_is_empty = False
         self.synced_at: int | None = None
@@ -111,13 +120,13 @@ class StudyService:
         timezone = self.database.runtime_state("timezone")
         if timezone is not None:
             _apply_timezone(timezone[0])
+        self._stopping.clear()
         # A copy can hold answers from before a restart. The first tick opens and syncs each one.
         for path in self.data_dir.glob("*/collection.anki2"):
             if path.parent.name.isdecimal():
                 session = self._session(int(path.parent.name))
-                session.changed = session.failed = True
+                session.recover = True
                 session.used = self._clock()
-        self._stopping.clear()
         self._thread = threading.Thread(target=self._run, name="study-sync", daemon=True)
         self._thread.start()
 
@@ -129,10 +138,13 @@ class StudyService:
         for session in self._all_sessions():
             with session.lock:
                 try:
-                    if session.collection is not None and session.pending:
-                        self._sync(session, self._host_key(session.account_id))
+                    # A change of time zone closes a collection without sending its answers.
+                    if session.pending or session.recover:
+                        self._open_or_sync(session, self._host_key(session.account_id))
                 except (StudyNotFound, StudyUnavailable):
                     pass
+                except Exception:
+                    LOGGER.exception("Could not send the study copy %d", session.account_id)
                 finally:
                     session.close()
 
@@ -143,6 +155,8 @@ class StudyService:
     def tick(self) -> None:
         """Send what has waited long enough, and close what nobody uses."""
         for session in self._all_sessions():
+            if self._stopping.is_set():
+                return
             # A busy collection is in use, so there is nothing to do for it.
             if session.lock.acquire(blocking=False):
                 try:
@@ -163,11 +177,10 @@ class StudyService:
             session.close()
             return
         idle = now - session.used
-        if (
-            session.pending
-            and (session.failed or idle >= PUSH_AFTER_SECONDS)
-            and now - session.attempted >= RETRY_AFTER_SECONDS
-        ):
+        due = session.recover or (
+            session.pending and (session.failed or idle >= PUSH_AFTER_SECONDS)
+        )
+        if due and now - session.attempted >= RETRY_AFTER_SECONDS:
             self._open_or_sync(session, host_key)
         if idle >= CLOSE_AFTER_SECONDS and not session.pending:
             session.close()
@@ -183,6 +196,9 @@ class StudyService:
         host_key = self._host_key(account_id)
         session = self._session(account_id)
         with session.lock:
+            # After this, stop() would not close the collection again.
+            if self._stopping.is_set():
+                raise StudyUnavailable("The study service is stopping.")
             stale = self._clock() - session.synced >= PULL_AFTER_SECONDS
             if (
                 session.collection is None
@@ -205,17 +221,23 @@ class StudyService:
                 self._sync(session, self._host_key(account_id))
 
     def change[T](self, account_id: int, operation: Callable[[Collection], T]) -> T:
-        """Make any change other than an answer, and send it at once."""
+        """Make any change other than an answer, and send it at once.
+
+        If it can't be sent, it is kept and tried again, like an answer.
+        """
         with self.open(account_id) as session:
+            host_key = self._host_key(account_id)
+            # Another client may have added, emptied or replaced the collection since the last sync.
+            # After a failure, opening has just tried.
+            if not session.failed:
+                self._sync(session, host_key)
             if session.server_is_empty:
                 # Only a full upload could send it.
                 raise StudyConflict("This account has no cards yet. Sync from Anki first.")
-            session.changed = True
             result = operation(session.collection)
-            if self._sync(session, self._host_key(account_id)) == "replaced":
-                raise StudyConflict(
-                    "Another client replaced the collection. Nothing was changed. Try again."
-                )
+            session.changed = True
+            if not session.failed:
+                self._sync(session, host_key)
             return result
 
     def set_timezone(self, name: str) -> None:
@@ -264,13 +286,16 @@ class StudyService:
         if session.collection is not None:
             self._sync(session, host_key)
             return
-        session.path.parent.mkdir(parents=True, exist_ok=True)
         try:
+            session.path.parent.mkdir(parents=True, exist_ok=True)
             session.open()
-        except anki_errors.AnkiException as error:
+        except (anki_errors.AnkiException, OSError) as error:
             session.attempted = self._clock()
             session.failed = True
             raise StudyUnavailable("The study copy of this collection can't be opened.") from error
+        if session.recover:
+            session.changed = has_unsent_changes(session.collection, DATA_TABLES)
+            session.recover = False
         if self._sync(session, host_key) == "failed" and session.never_synced():
             # Without a first download there is nothing to study, and the empty copy would look
             # like an account without cards.
@@ -316,7 +341,9 @@ class StudyService:
             return "synced"
         if required in NORMAL_SYNC_STATES and has_unsent_changes(collection):
             # Anki saw the same modification time on both sides and sent nothing.
-            collection.db.execute("UPDATE col SET mod = ?", time.time_ns() // 1_000_000)
+            # It can still be that millisecond.
+            later = max(collection.mod + 1, time.time_ns() // 1_000_000)
+            collection.db.execute("UPDATE col SET mod = ?", later)
             required = collection.sync_collection(auth, sync_media=False).required
         if required in NORMAL_SYNC_STATES:
             return "failed" if has_unsent_changes(collection) else "synced"
@@ -326,10 +353,10 @@ class StudyService:
             # The server has no collection. Only Anki itself may give it one.
             session.server_is_empty = True
             return "failed" if session.pending else "synced"
-        if session.unsent:
-            # A download would drop them. They stay here until they can be replayed.
+        if session.pending:
+            # A download would drop it. It stays here until it can be replayed.
             LOGGER.warning(
-                "Account %d needs a full download but has %d unsent answers",
+                "Account %d needs a full download but has unsent changes, %d answers among them",
                 session.account_id,
                 session.unsent,
             )
@@ -344,8 +371,11 @@ class StudyService:
             # Copied and not moved, so that the copy is still in place if the download fails.
             backup = session.path.with_name("previous.anki2")
             unfinished = backup.with_suffix(".tmp")
-            shutil.copyfile(session.path, unfinished)
-            unfinished.replace(backup)
+            try:
+                shutil.copyfile(session.path, unfinished)
+                unfinished.replace(backup)
+            finally:
+                unfinished.unlink(missing_ok=True)
             session.open()
             LOGGER.warning(
                 "Another client replaced the collection of account %d. The old copy is kept in %s",
