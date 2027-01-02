@@ -71,7 +71,9 @@ def test_a_full_review_with_the_keyboard_only(site, hub) -> None:
     # Good brings a new card back in ten minutes, and nothing else is left.
     expect(page.get_by_text("This is the last card, so it’s back already.")).to_be_visible()
     _answer(page, "4")
-    expect(page.get_by_role("heading", name="Done for today")).to_be_visible()
+    expect(page.get_by_role("heading", name="You remembered 3 of 3 first time")).to_be_visible()
+    page.keyboard.press("Tab")
+    expect(page.get_by_role("button", name="Back to today")).to_be_focused()
     page.keyboard.press("Enter")
     expect(page.get_by_role("heading", name="Done for today")).to_be_visible()
     expect(page).to_have_url(f"{site.address}/study")

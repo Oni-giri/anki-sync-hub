@@ -5,6 +5,7 @@ import {
   useLoad, useState,
 } from "./lib.js";
 import { Empty, Icon, Notice, Toast, Waiting } from "./parts.js";
+import { Done } from "./done.js";
 import { Review } from "./review.js";
 import { Today } from "./today.js";
 
@@ -121,6 +122,18 @@ function Account({ accounts, account, onAccount }) {
   }, [path]);
 
   const deck = Number(address.searchParams.get("deck")) || null;
+  const screens = () => {
+    if (path === "/study") return html`<${Today} hub=${hub} load=${today} />`;
+    if (path === "/study/done") {
+      return html`<${Done} hub=${hub} since=${Number(address.searchParams.get("since")) || 0} deck=${deck} />`;
+    }
+    return html`
+      <main class="ak-page ak-alone">
+        <${Empty} icon="search" title="This page doesn’t exist"
+          action=${html`<${Link} class="om-btn" to="/study">Back to today</${Link}>`} />
+      </main>
+    `;
+  };
   const toast = html`<${Toast} message=${message} onDone=${() => setMessage(null)} />`;
   if (reviewing) {
     return html`<div class="ak-in" data-screen="study"><${Review} key=${`${account.id} ${deck}`} hub=${hub} deck=${deck} />${toast}</div>`;
@@ -140,14 +153,7 @@ function Account({ accounts, account, onAccount }) {
       </header>
       <div class="ak-body">
         <div class="ak-notices"><${Notices} hub=${hub} accounts=${accounts} /></div>
-        ${path === "/study"
-          ? html`<${Today} hub=${hub} load=${today} />`
-          : html`
-              <main class="ak-page ak-alone">
-                <${Empty} icon="search" title="This page doesn’t exist"
-                  action=${html`<${Link} class="om-btn" to="/study">Back to today</${Link}>`} />
-              </main>
-            `}
+        ${screens()}
       </div>
       ${SCREENS.length > 1 && html`<nav class="ak-tabs" aria-label="Main"><${Tabs} path=${path} icons /></nav>`}
       ${toast}

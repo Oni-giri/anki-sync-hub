@@ -6,6 +6,7 @@ Every function works on a session that `StudyService.open` has locked.
 from __future__ import annotations
 
 import re
+import time
 
 from anki.cards import Card
 from anki.consts import QUEUE_TYPE_LRN, QUEUE_TYPE_PREVIEW
@@ -91,6 +92,12 @@ def done_today(session: StudySession, deck_id: int | None) -> int:
     )
 
 
+def in_scope(session: StudySession, deck_id: int | None) -> str:
+    """The same as `_scope`, for a deck that the browser names."""
+    _deck_node(session, deck_id)
+    return _scope(session, deck_id)
+
+
 def cards_waiting(session: StudySession, deck_id: int | None) -> dict[str, int] | None:
     """The learning cards that come back later today, and when the first one does."""
     cards, first = session.collection.db.first(
@@ -107,7 +114,7 @@ def next_card(session: StudySession, deck_id: int | None) -> dict[str, object]:
     node = _deck_node(session, deck_id)
     session.handed = None
     if deck_id is None:
-        decks = [child.deck_id for child in node.children if _count(child)]
+        decks = [child.deck_id for child in node.children if cards_left(child)]
     else:
         decks = [deck_id]
     for deck in decks:
@@ -248,7 +255,8 @@ def _hand_out(
     }
 
 
-def _count(node) -> int:
+def cards_left(node) -> int:
+    """What is left today in a deck of Anki's deck tree."""
     return node.review_count + node.learn_count + node.new_count
 
 
@@ -267,6 +275,9 @@ def _shape(session: StudySession, deck_id: int | None, state: str) -> dict[str, 
     last = _last_answer(session)
     return {
         "state": state,
+        # For the end of the review. The clock of the browser can be wrong.
+        "now": int(time.time() * 1000),
+        "dayStart": (session.collection.sched.day_cutoff - 86400) * 1000,
         "counts": deck_counts(session, deck_id, _deck_node(session, deck_id)),
         "undo": {"rating": last.rating, "answerId": last.answer_id} if last else None,
     } | sync_state(session)

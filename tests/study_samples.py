@@ -118,3 +118,29 @@ def few(phone: Collection) -> None:
         note = phone.new_note(phone.models.by_name(notetype))
         note.fields[: len(fields)] = fields
         phone.add_note(note, 1)
+
+
+def long_day(phone: Collection) -> None:
+    """300 cards answered today, 25 of them forgotten at first, and one card that is left."""
+    prototype(phone)
+    db = phone.db
+    db.execute("DELETE FROM revlog")
+    db.execute("UPDATE cards SET queue = 2, type = 2, due = ?, ivl = 30", phone.sched.today + 9)
+    deck = phone.decks.id("World capitals")
+    start = max((phone.sched.day_cutoff - 86400) * 1000, int(time.time() * 1000) - 3_600_000)
+    for number in range(300):
+        note = phone.new_note(phone.models.by_name("Basic"))
+        note["Front"], note["Back"] = f"Country {number}", f"Capital {number}"
+        phone.add_note(note, deck)
+        [card] = note.card_ids()
+        db.execute(
+            "UPDATE cards SET queue = 2, type = 2, due = ?, ivl = 30, reps = 1 WHERE id = ?",
+            phone.sched.today + 1,
+            card,
+        )
+        ratings = [1, 3] if number % 12 == 0 else [2 + number % 3]
+        for again, ease in enumerate(ratings):
+            at = start + number * 10 + again * 5000 + again
+            row = (at, card, -1, ease, 30, 5, 2500, 2400, 1)
+            db.execute("INSERT INTO revlog VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", *row)
+    db.execute("UPDATE cards SET due = ? WHERE id = (SELECT min(id) FROM cards)", phone.sched.today)

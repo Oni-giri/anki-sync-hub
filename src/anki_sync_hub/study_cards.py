@@ -23,6 +23,9 @@ from .study import stock_style
 STOCK_BASIC = 1
 STOCK_CLOZE = 5
 
+# Enough to know a card by in a list.
+LIST_LENGTH = 160
+
 _INLINE = frozenset({"b", "strong", "i", "em", "u", "sub", "sup", "ruby", "rt", "rp"})
 _LISTS = frozenset({"ul", "ol", "li"})
 _BLOCKS = frozenset({"div", "p"})
@@ -296,6 +299,54 @@ def _framed(card: Card, notetype: NotetypeDict) -> dict[str, object]:
         # Anki compares the typed answer with the right one here. Nothing was typed.
         "back": side(_TYPED.sub(lambda match: _expected(card, match[1]), output.answer_text)),
     }
+
+
+class _TextParser(HTMLParser):
+    """The words of a side, without its formatting."""
+
+    _HIDDEN = frozenset({"script", "style", "head", "title"})
+    _APART = _BLOCKS | _LISTS | {"br", "hr", "td", "th", "tr", "h1", "h2", "h3", "h4"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self._inside: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in self._HIDDEN:
+            self._inside.append(tag)
+        elif tag in self._APART:
+            self.parts.append(" ")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self._inside:
+            self._inside.remove(tag)
+        elif tag in self._APART:
+            self.parts.append(" ")
+
+    def handle_data(self, data: str) -> None:
+        if not self._inside:
+            self.parts.append(data)
+
+
+def _words(side: str) -> str:
+    parser = _TextParser()
+    parser.feed(_TYPED.sub("", _PLAY.sub("", side)))
+    parser.close()
+    text = " ".join("".join(parser.parts).split())
+    return text if len(text) <= LIST_LENGTH else text[: LIST_LENGTH - 1].rstrip() + "…"
+
+
+def card_words(card: Card) -> dict[str, str]:
+    """A card in one line for a list: the front, the back, and their language."""
+    output = card.render_output()
+    _front, line, below = output.answer_text.partition("<hr id=answer>")
+    words = {
+        "front": _words(output.question_text),
+        "back": _words(below if line else output.answer_text),
+    }
+    language = _language(words["front"], f"{words['front']} {words['back']}")
+    return words | {"lang": language} if language else words
 
 
 def card_face(card: Card, media_url: str) -> dict[str, object]:
