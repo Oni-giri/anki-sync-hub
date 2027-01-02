@@ -25,4 +25,7 @@ published.
   hashed into the database when the owner is created on first start.
 - Sync passwords use salted PBKDF2 PHC hashes compatible with Anki's official
   sync server.
-- Request bodies and card content are not recorded in proxy metrics.
+- The web service opens the study routes of the MCP service with a random key. It is created
+  for each installation and stored in the control database.
+- Request bodies and card content are not recorded in proxy metrics, and study addresses are
+  shortened in the log because they can hold card text.

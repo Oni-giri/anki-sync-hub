@@ -4,12 +4,12 @@ import sqlite3
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import anyio
 import httpx
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
@@ -38,6 +38,8 @@ from .security import (
 
 SESSION_COOKIE = "anki_hub_session"
 STATIC_DIR = Path(__file__).with_name("static")
+# What a browser may not decide for itself when its request goes on to /internal/study.
+STUDY_DROPPED_HEADERS = frozenset({"authorization", "cookie", "x-study-key"})
 
 
 def _directory_size(path: Path) -> int:
@@ -108,6 +110,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     database = Database(settings.database_path)
     database.migrate()
     _bootstrap_owner(database, settings)
+    study_key = database.study_key()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -148,14 +151,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
+        # Framed cards inherit the policy of the study page, and bring their own styles.
+        study_page = request.url.path == "/study" or request.url.path.startswith("/study/")
+        style_src = "'self' 'unsafe-inline'" if study_page else "'self'"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'self'; style-src 'self'; "
+            f"default-src 'self'; script-src 'self'; style-src {style_src}; "
             "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"
         )
         return response
 
+    def signed_in(session: str | None) -> bool:
+        return bool(session) and database.session_valid(hash_token(session))
+
     def require_owner(session: str | None = Cookie(default=None, alias=SESSION_COOKIE)) -> None:
-        if not session or not database.session_valid(hash_token(session)):
+        if not signed_in(session):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED, detail="Sign in required."
             )
@@ -238,6 +247,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         sync_state = database.runtime_state("sync_service")
         sync_bytes = await anyio.to_thread.run_sync(_directory_size, settings.sync_dir)
         automation_bytes = await anyio.to_thread.run_sync(_directory_size, settings.automation_dir)
+        study_bytes = await anyio.to_thread.run_sync(_directory_size, settings.study_dir)
         return {
             "version": __version__,
             "syncService": sync_state[0] if sync_state else "unknown",
@@ -246,6 +256,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "storage": {
                 "syncBytes": sync_bytes,
                 "automationBytes": automation_bytes,
+                "studyBytes": study_bytes,
             },
             "metrics": database.metrics(),
         }
@@ -350,6 +361,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def rest_api_proxy(path: str, request: Request):
         return await forward_rest_api(path, request)
 
+    @app.api_route(
+        "/api/study/{path:path}",
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        include_in_schema=False,
+        dependencies=[Depends(require_owner)],
+    )
+    async def study_api_proxy(path: str, request: Request):
+        # The HTTP client resolves dot segments, which would lead out of /internal/study.
+        if {".", ".."} & set(path.split("/")):
+            raise HTTPException(status_code=404, detail="Not found.")
+        return await proxy_sync_request(
+            request,
+            "internal/study",
+            # The path arrives decoded. Without this, "?" or "#" in a file name would end it.
+            quote(path),
+            app.state.http,
+            database,
+            settings.mcp_internal_url,
+            service_name="study",
+            drop_headers=STUDY_DROPPED_HEADERS,
+            add_headers={"X-Study-Key": study_key},
+        )
+
     async def forward_sync(namespace: str, path: str, request: Request):
         return await proxy_sync_request(
             request,
@@ -393,6 +427,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/study", include_in_schema=False)
+    @app.get("/study/{path:path}", include_in_schema=False)
+    def study_app(
+        path: str = "", session: str | None = Cookie(default=None, alias=SESSION_COOKIE)
+    ) -> Response:
+        if not signed_in(session):
+            address = f"/study/{path}" if path else "/study"
+            return RedirectResponse(f"/?next={quote(address, safe='')}", status_code=303)
+        return FileResponse(STATIC_DIR / "study" / "index.html")
 
     @app.get("/{path:path}", include_in_schema=False)
     async def web_app(path: str) -> FileResponse:

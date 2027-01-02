@@ -501,6 +501,12 @@ onSubmit($("#login-form"), {
     }
     throw error;
   }
+  // The study app sends people here to sign in, and gets them back where they were.
+  const next = new URLSearchParams(window.location.search).get("next") ?? "";
+  if (/^\/study(\/|$)/.test(next)) {
+    window.location.replace(next);
+    return;
+  }
   await loadDashboard();
   resetForm($("#login-form"));
 });

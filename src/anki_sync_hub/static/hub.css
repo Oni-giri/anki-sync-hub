@@ -39,14 +39,20 @@ body {
   margin-inline: auto calc(var(--om-space-3) * -1);
 }
 
-/* On a phone the bar stays on one row: first "Sign out" becomes its icon, then the guide does too. */
+/* On a phone the bar stays on one row: first the guide and "Sign out" become icons, then "Study" does too. */
 @container om-main (max-width: 30rem) {
   .hub-main .om-topbar {
     flex-wrap: nowrap;
   }
 
-  .hub-main #logout-button .om-topbar-text {
+  .hub-main .hub-actions :not(#study-link) > .om-topbar-text {
     display: none;
+  }
+}
+
+@container om-main (min-width: 24.01rem) {
+  .hub-main #study-link .om-topbar-text {
+    display: inline;
   }
 }
 

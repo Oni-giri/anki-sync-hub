@@ -40,6 +40,7 @@ from .schemas import (
     ObjectId,
 )
 from .security import hash_token
+from .study_api import StudyKeyMiddleware, create_study_api
 
 CURRENT_PRINCIPAL: contextvars.ContextVar[MCPPrincipal | None] = contextvars.ContextVar(
     "mcp_principal", default=None
@@ -612,4 +613,6 @@ def create_mcp_app(settings: Settings | None = None) -> ASGIApp:
         ],
         lifespan=lifespan,
     )
-    return BearerTokenMiddleware(app, database)
+    return StudyKeyMiddleware(
+        BearerTokenMiddleware(app, database), create_study_api(database), database.study_key()
+    )

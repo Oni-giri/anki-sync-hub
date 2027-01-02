@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import fcntl
+import secrets
 import sqlite3
 import time
 from collections.abc import Iterator
@@ -10,7 +11,7 @@ from pathlib import Path
 
 from .security import derive_sync_host_key
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,6 +81,10 @@ class Database:
                 if current < 3:
                     self._migration_3(db)
                     self._record_migration(db, 3)
+                    current = 3
+                if current < 4:
+                    self._migration_4(db)
+                    self._record_migration(db, 4)
 
     @staticmethod
     def _record_migration(db: sqlite3.Connection, version: int) -> None:
@@ -178,6 +183,23 @@ class Database:
         for row in rows:
             host_key = derive_sync_host_key(row["username"], row["password_hash"])
             db.execute("UPDATE sync_users SET host_key = ? WHERE id = ?", (host_key, row["id"]))
+
+    @staticmethod
+    def _migration_4(db: sqlite3.Connection) -> None:
+        db.execute(
+            "INSERT INTO runtime_state(key, value, updated_at) "
+            "VALUES ('study_key', ?, unixepoch())",
+            (secrets.token_urlsafe(32),),
+        )
+        # Slipping cards the owner chose to leave as they are, until they are forgotten again.
+        db.execute(
+            """CREATE TABLE study_left_alone (
+                sync_user_id INTEGER NOT NULL REFERENCES sync_users(id) ON DELETE CASCADE,
+                card_id INTEGER NOT NULL,
+                lapses INTEGER NOT NULL,
+                PRIMARY KEY(sync_user_id, card_id)
+            )"""
+        )
 
     def owner_exists(self) -> bool:
         with self.connect() as db:
@@ -321,6 +343,13 @@ class Database:
         if row is None:
             return None
         return row["value"], row["updated_at"]
+
+    def study_key(self) -> str:
+        """The secret the web service shows the mcp service on /internal/study."""
+        state = self.runtime_state("study_key")
+        if state is None or not state[0]:
+            raise RuntimeError("The database has no study key.")
+        return state[0]
 
     def record_proxy_metric(
         self,

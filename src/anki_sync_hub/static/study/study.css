@@ -1,0 +1,11 @@
+/* The study app. Colours, type, corners and parts come from omakase/css/omakase.css. */
+
+body {
+  margin: 0;
+}
+
+#app {
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+  background: var(--om-bg);
+}

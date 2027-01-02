@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import sqlite3
 import time
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator, Iterable, Mapping
 from urllib.parse import urlsplit
 
 import anyio
@@ -100,6 +100,8 @@ async def proxy_sync_request(
     *,
     service_name: str = "sync",
     trailing_slash: bool = False,
+    drop_headers: frozenset[str] = frozenset(),
+    add_headers: Mapping[str, str] | None = None,
 ) -> StreamingResponse:
     started = time.monotonic()
     route = f"/{namespace}"
@@ -140,13 +142,17 @@ async def proxy_sync_request(
             yield chunk
 
     excluded_request_headers = (
-        HOP_BY_HOP_HEADERS | {"host"} | _connection_nominated(request.headers.items())
+        HOP_BY_HOP_HEADERS
+        | {"host"}
+        | drop_headers
+        | _connection_nominated(request.headers.items())
     )
     headers = [
         (name, value)
         for name, value in request.headers.items()
         if name.lower() not in excluded_request_headers
     ]
+    headers.extend((add_headers or {}).items())
     has_body = (
         request.method not in {"GET", "HEAD", "OPTIONS"}
         or "content-length" in request.headers
