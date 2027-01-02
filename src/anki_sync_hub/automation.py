@@ -20,6 +20,7 @@ from anki.utils import ids2str
 
 from .db import Database, MCPPrincipal
 from .media import field_text, prepare_media
+from .replica import NORMAL_SYNC_STATES, has_unsent_changes, wait_for_new_timestamp
 from .schemas import MAX_BATCH_SIZE, MAX_ID
 
 if TYPE_CHECKING:
@@ -32,21 +33,6 @@ LOGGER = logging.getLogger(__name__)
 
 MEDIA_SYNC_TIMEOUT_SECONDS = 300
 MEDIA_SYNC_POLL_SECONDS = 0.05
-NORMAL_SYNC_STATES = {
-    sync_pb2.SyncCollectionResponse.NO_CHANGES,
-    sync_pb2.SyncCollectionResponse.NORMAL_SYNC,
-}
-SYNCED_TABLES = (
-    "notes",
-    "cards",
-    "revlog",
-    "graves",
-    "decks",
-    "deck_config",
-    "notetypes",
-    "tags",
-    "config",
-)
 CARD_STATES = ("new", "learning", "review", "relearning")
 # A card in a filtered deck still belongs to the deck it was taken from.
 HOME_DECK_SQL = "CASE WHEN odid = 0 THEN did ELSE odid END"
@@ -118,15 +104,6 @@ def _require_existing(collection: Collection, kind: str, ids: list[int]) -> None
     missing = [str(value) for value in ids if value not in found]
     if missing:
         raise AutomationNotFound(f"No such {kind}: {', '.join(missing)}. Nothing was changed.")
-
-
-def _has_unsent_changes(collection: Collection) -> bool:
-    """Tell whether Anki skipped a change.
-
-    It does so if the server was last modified in the same millisecond as the local collection.
-    """
-    pending = " UNION ALL ".join(f"SELECT 1 FROM {table} WHERE usn = -1" for table in SYNCED_TABLES)
-    return bool(collection.db.scalar(f"SELECT EXISTS ({pending})"))
 
 
 def _set_fields(note: Note, note_type: str, fields: dict[str, str]) -> None:
@@ -554,7 +531,7 @@ class AutomationClient:
                     and self._collection_never_synced(collection)
                 )
                 if mutate:
-                    self._wait_for_new_timestamp(collection)
+                    wait_for_new_timestamp(collection)
                     clean.unlink()
                 try:
                     result = operation(collection)
@@ -631,16 +608,6 @@ class AutomationClient:
         )
 
     @staticmethod
-    def _wait_for_new_timestamp(collection: Collection) -> None:
-        """Make sure the next change gets a later modification time than the last sync.
-
-        Anki compares these times to decide whether there is anything to sync. A change made in
-        the same millisecond as the pull before it would be reported as synced but never sent.
-        """
-        while time.time_ns() // 1_000_000 == collection.mod:
-            time.sleep(0.001)
-
-    @staticmethod
     def _collection_never_synced(collection: Collection) -> bool:
         try:
             row = collection.db.first("SELECT ls, usn FROM col")
@@ -684,7 +651,7 @@ class AutomationClient:
         try:
             output = collection.sync_collection(auth, sync_media=False)
             if output.required in NORMAL_SYNC_STATES:
-                if _has_unsent_changes(collection):
+                if has_unsent_changes(collection):
                     raise AutomationConflict(
                         "Another client synced at the same moment, so the change was not sent. "
                         "Nothing was changed. Retry the request."

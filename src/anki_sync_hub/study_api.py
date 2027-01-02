@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import hmac
+from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI
+import anyio
+from fastapi import APIRouter, FastAPI, HTTPException
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import __version__
 from .db import Database
+from .schemas import StudyTimezone
+from .study import StudyService
 
 STUDY_PREFIX = "/internal/study"
 
@@ -42,7 +46,15 @@ class StudyKeyMiddleware:
         await self.study_api(scope, receive, send)
 
 
-def create_study_api(database: Database) -> FastAPI:
+def create_study_api(database: Database, study: StudyService) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(_api: FastAPI):
+        await anyio.to_thread.run_sync(study.start)
+        try:
+            yield
+        finally:
+            await anyio.to_thread.run_sync(study.stop)
+
     api = FastAPI(
         title="Anki Sync Hub study API",
         version=__version__,
@@ -51,6 +63,7 @@ def create_study_api(database: Database) -> FastAPI:
         openapi_url=None,
         # A redirect would send the browser to an internal address.
         redirect_slashes=False,
+        lifespan=lifespan,
     )
     router = APIRouter(prefix=STUDY_PREFIX)
 
@@ -65,6 +78,14 @@ def create_study_api(database: Database) -> FastAPI:
             ],
             "timezone": timezone[0] if timezone else None,
         }
+
+    @router.put("/timezone")
+    def set_timezone(payload: StudyTimezone) -> dict[str, str]:
+        try:
+            study.set_timezone(payload.timezone)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        return {"timezone": payload.timezone}
 
     api.include_router(router)
     return api
