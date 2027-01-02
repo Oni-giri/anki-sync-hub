@@ -1,9 +1,8 @@
 // The end of a review: a plant for every card, in the order in which they came.
 import { dayName, go, html, many, useLoad, waitFor } from "./lib.js";
-import { ANSWERS, Sprig, Waiting, useFocus } from "./parts.js";
+import { ANSWERS, Sprig, Waiting, nameOf, useFocus } from "./parts.js";
 
 const SHOWN = 4;
-const nameOf = (card) => card.front || "A card without text";
 
 function lead(done) {
   const { cards, minutes, left, next, waiting, streak, deck } = done;

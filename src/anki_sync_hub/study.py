@@ -62,6 +62,10 @@ class StudyConflict(RuntimeError):
     pass
 
 
+class StudyInvalid(RuntimeError):
+    pass
+
+
 class StudyUnavailable(RuntimeError):
     pass
 
@@ -335,39 +339,33 @@ class StudyService:
                 session.used = self._clock()
                 session.count_unsent()
 
-    def push(self, account_id: int) -> None:
-        """Send the answers now, for example because the user leaves the review."""
-        with self.open(account_id) as session:
-            self.send(session)
-
     def send(self, session: StudySession) -> None:
-        """Send the answers of a session that is open."""
+        """Send the answers now, for example because the user leaves the review."""
         # After a failure, opening has just tried again.
         if session.pending and not session.failed:
             self._sync(session, self._host_key(session.account_id))
 
-    def change[T](self, account_id: int, operation: Callable[[Collection], T]) -> T:
+    def change[T](self, session: StudySession, operation: Callable[[Collection], T]) -> T:
         """Make any change other than an answer, and send it at once.
 
         If it can't be sent, it is kept and tried again, like an answer.
         """
-        with self.open(account_id) as session:
-            host_key = self._host_key(account_id)
-            # Another client may have added, emptied or replaced the collection since the last sync.
-            # After a failure, opening has just tried, or a server that hangs is left alone.
-            if not session.failed:
-                self._open_or_sync(session, host_key)
-            if session.server_is_empty:
-                # Only a full upload could send it.
-                raise StudyConflict("This account has no cards yet. Sync from Anki first.")
-            if session.needs_download:
-                raise StudyConflict("Another client replaced the collection. Nothing was changed.")
-            result = operation(session.collection)
-            session.steps.clear()
-            session.saved.save(changes=session.saved.changes + 1)
-            if not session.failed:
-                self._sync(session, host_key)
-            return result
+        host_key = self._host_key(session.account_id)
+        # Another client may have added, emptied or replaced the collection since the last sync.
+        # After a failure, opening has just tried, or a server that hangs is left alone.
+        if not session.failed:
+            self._open_or_sync(session, host_key)
+        if session.server_is_empty:
+            # Only a full upload could send it.
+            raise StudyConflict("This account has no cards yet. Sync from Anki first.")
+        if session.needs_download:
+            raise StudyConflict("Another client replaced the collection. Nothing was changed.")
+        result = operation(session.collection)
+        session.steps.clear()
+        session.saved.save(changes=session.saved.changes + 1)
+        if not session.failed:
+            self._sync(session, host_key)
+        return result
 
     def media_file(self, account_id: int, name: str) -> Path | None:
         """Find a file of a card. This needs no lock, so a sync doesn't hold images up."""

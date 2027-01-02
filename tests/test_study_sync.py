@@ -18,7 +18,7 @@ import pytest
 from anki import errors as anki_errors
 from anki import sync_pb2
 from anki.collection import Collection
-from study_hub import ALICE, Hub, answer, reviews, study
+from study_hub import ALICE, Hub, answer, change, push, reviews, study
 from test_sync_integration import _replace_server_collection
 
 from anki_sync_hub.automation import AutomationClient
@@ -45,7 +45,7 @@ def test_first_pull_downloads_and_answers_reach_another_client(hub: Hub) -> None
         assert session.synced_at is not None
 
     cards = study(service, 1, 3, 4)
-    service.push(ALICE)
+    push(service)
 
     hub.sync(phone)
     assert reviews(phone) == [[cards[0], 1, 4200], [cards[1], 3, 4200], [cards[2], 4, 4200]]
@@ -61,7 +61,7 @@ def test_answers_wait_and_keep_undo_until_the_user_leaves(hub: Hub) -> None:
     hub.sync(phone)
     assert reviews(phone) == []
 
-    service.push(ALICE)
+    push(service)
     with service.open(ALICE) as session:
         assert session.unsent == 0
     hub.sync(phone)
@@ -86,7 +86,7 @@ def test_unused_account_is_empty_until_anki_uploads(hub: Hub) -> None:
     with service.open(ALICE) as session:
         assert session.server_is_empty
     with pytest.raises(StudyConflict, match="Sync from Anki first"):
-        service.change(ALICE, lambda collection: collection.decks.id("New"))
+        change(service, lambda collection: collection.decks.id("New"))
 
     hub.phone(notes=2)
     hub.time += 60
@@ -114,11 +114,11 @@ def test_failed_first_download_after_the_account_was_empty(hub: Hub, monkeypatch
         with services[0].open(ALICE, fresh=True):
             pass
 
-    def change() -> None:
-        services[1].change(ALICE, lambda collection: collection.decks.id("New"))
+    def add_deck() -> None:
+        change(services[1], lambda collection: collection.decks.id("New"))
 
     # The open but empty copy must not look like an account without cards.
-    for service, request in zip(services, (pull, change), strict=True):
+    for service, request in zip(services, (pull, add_deck), strict=True):
         hub.start_server()
         with monkeypatch.context() as patch:
             patch.setattr(Collection, "full_upload_or_download", cut_off)
@@ -140,7 +140,7 @@ def test_a_server_that_lost_its_collection_gets_nothing(hub: Hub) -> None:
     shutil.rmtree(hub.path / "server")
     hub.start_server()
 
-    service.push(ALICE)
+    push(service)
     with service.open(ALICE) as session:
         assert session.server_is_empty
         assert session.unsent == 1
@@ -155,7 +155,7 @@ def test_unsent_answer_survives_a_dead_server_and_a_restart(hub: Hub) -> None:
         pass
     hub.stop_server()
     [card] = study(service, 2)
-    service.push(ALICE)
+    push(service)
     with service.open(ALICE) as session:
         assert (session.unsent, session.failed) == (1, True)
     service.stop()
@@ -238,7 +238,7 @@ def test_unsent_answers_are_retried_every_minute_and_keep_the_collection_open(hu
     service = hub.service()
     study(service, 3)
     hub.stop_server()
-    service.push(ALICE)
+    push(service)
     [session] = service._all_sessions()
     for _ in range(12):
         hub.time += 60
@@ -343,7 +343,7 @@ def test_other_changes_are_sent_at_once(hub: Hub) -> None:
     phone = hub.phone(notes=1)
     service = hub.service()
     study(service, 3)
-    assert service.change(ALICE, lambda collection: collection.decks.id("From study")) > 1
+    assert change(service, lambda collection: collection.decks.id("From study")) > 1
     hub.sync(phone)
     assert phone.decks.id_for_name("From study")
     assert len(reviews(phone)) == 1
@@ -356,11 +356,11 @@ def test_changes_go_to_the_collection_the_server_has_now(hub: Hub) -> None:
 
     # Anki uploads the first cards, then replaces the collection, and Today is never asked for.
     phone = hub.phone(notes=2)
-    service.change(ALICE, lambda collection: collection.decks.id("First"))
+    change(service, lambda collection: collection.decks.id("First"))
     hub.sync(phone)
     assert phone.decks.id_for_name("First")
     _replace_server_collection(phone, hub.path, keep_notes=True)
-    service.change(ALICE, lambda collection: collection.decks.id("Second"))
+    change(service, lambda collection: collection.decks.id("Second"))
     with service.open(ALICE) as session:
         assert (session.pending, session.failed) == (False, False)
         assert session.collection.decks.id_for_name("Second")
@@ -374,7 +374,7 @@ def test_changes_go_to_the_collection_the_server_has_now(hub: Hub) -> None:
     shutil.rmtree(hub.path / "server")
     hub.start_server()
     with pytest.raises(StudyConflict, match="Sync from Anki first"):
-        service.change(ALICE, lambda collection: collection.decks.id("Third"))
+        change(service, lambda collection: collection.decks.id("Third"))
     with service.open(ALICE) as session:
         assert session.collection.decks.id_for_name("Third") is None
         assert session.unsent == 1
@@ -386,7 +386,7 @@ def test_a_change_that_was_not_sent_is_kept_and_sent_later(hub: Hub) -> None:
     with service.open(ALICE):
         pass
     hub.stop_server()
-    service.change(ALICE, lambda collection: collection.decks.id("Offline"))
+    change(service, lambda collection: collection.decks.id("Offline"))
     service.stop()
 
     hub.start_server()
@@ -405,7 +405,7 @@ def test_a_change_lost_in_a_full_sync_is_reported(hub: Hub) -> None:
         collection.decks.id("Lost")
         _replace_server_collection(phone, hub.path, keep_notes=True)
 
-    service.change(ALICE, change_while_replaced)
+    change(service, change_while_replaced)
     for current in (service, hub.service()):
         with current.open(ALICE) as session:
             assert (session.saved.changes, session.saved.lost_changes) == (0, 1)
@@ -419,7 +419,7 @@ def test_a_change_is_not_lost_as_long_as_its_copy_is_there(hub: Hub, monkeypatch
     with service.open(ALICE):
         pass
     hub.stop_server()
-    service.change(ALICE, lambda collection: collection.decks.id("Offline"))
+    change(service, lambda collection: collection.decks.id("Offline"))
     hub.start_server()
     _replace_server_collection(phone, hub.path, keep_notes=True)
 
@@ -452,7 +452,7 @@ def test_nothing_is_changed_while_a_full_sync_waits(hub: Hub, monkeypatch) -> No
         patch.setattr(Collection, "full_upload_or_download", broken)
         for _ in range(2):
             with pytest.raises(StudyConflict, match="Nothing was changed"):
-                service.change(ALICE, lambda collection: collection.decks.id("Never sent"))
+                change(service, lambda collection: collection.decks.id("Never sent"))
             with service.open(ALICE) as session:
                 assert session.collection.decks.id_for_name("Never sent") is None
                 assert (session.unsent, session.saved.changes) == (1, 0)
@@ -462,7 +462,7 @@ def test_nothing_is_changed_while_a_full_sync_waits(hub: Hub, monkeypatch) -> No
     shutil.rmtree(hub.path / "server")
     (hub.path / "backup").rename(hub.path / "server")
     hub.start_server()
-    service.change(ALICE, lambda collection: collection.decks.id("Sent"))
+    change(service, lambda collection: collection.decks.id("Sent"))
     [session] = service._all_sessions()
     assert (session.unsent, session.saved.changes, session.failed) == (0, 0, False)
     assert session.saved.skipped_answers == 0
@@ -475,7 +475,7 @@ def test_a_restart_knows_answers_from_other_changes(hub: Hub) -> None:
     hub.stop_server()
     for changed in (False, True):
         if changed:
-            service.change(ALICE, lambda collection: collection.decks.id("Offline"))
+            change(service, lambda collection: collection.decks.id("Offline"))
         service.stop()
         service = hub.service()
         service.start()
@@ -500,7 +500,7 @@ def test_a_rejected_change_does_not_keep_today_from_pulling(hub: Hub) -> None:
         raise ValueError("rejected")
 
     with pytest.raises(ValueError, match="rejected"):
-        service.change(ALICE, reject)
+        change(service, reject)
     answer(phone)
     hub.sync(phone)
     hub.time += 60
@@ -513,7 +513,7 @@ def test_answer_in_the_same_millisecond_as_a_sync_is_sent(hub: Hub, monkeypatch)
     service = hub.service()
     # Both sides have the same modification time after a normal sync, but not after a download.
     study(service, 3)
-    service.push(ALICE)
+    push(service)
     with service.open(ALICE) as session:
         synced = session.collection.mod
         answer(session.collection)
@@ -521,7 +521,7 @@ def test_answer_in_the_same_millisecond_as_a_sync_is_sent(hub: Hub, monkeypatch)
     with monkeypatch.context() as patch:
         # It is still the same millisecond when the service finds out.
         patch.setattr(time, "time_ns", lambda: synced * 1_000_000)
-        service.push(ALICE)
+        push(service)
     # Opening it again would try again.
     assert (session.unsent, session.failed) == (0, False)
     hub.sync(phone)
@@ -532,7 +532,7 @@ def test_replaced_collection_is_downloaded_and_the_old_copy_kept(hub: Hub) -> No
     phone = hub.phone(notes=2)
     service = hub.service()
     study(service, 3)
-    service.push(ALICE)
+    push(service)
     hub.sync(phone)
     phone.remove_notes(phone.find_notes("front:*1"))
     _replace_server_collection(phone, hub.path, keep_notes=True)
@@ -577,7 +577,7 @@ def test_failed_download_leaves_the_copy_usable(hub: Hub, monkeypatch) -> None:
     phone = hub.phone(notes=2)
     service = hub.service()
     study(service, 3)
-    service.push(ALICE)
+    push(service)
     hub.sync(phone)
     _replace_server_collection(phone, hub.path, keep_notes=True)
 
@@ -681,7 +681,7 @@ def test_api_changes_during_a_review_keep_working(hub: Hub) -> None:
     study(service, 3)
     automation.create_note(principal, "Default", {"Front": "from MCP", "Back": ""})
     study(service, 3)
-    service.push(ALICE)
+    push(service)
     with service.open(ALICE) as session:
         assert session.collection.card_count() == 3
     hub.sync(phone)
@@ -696,7 +696,7 @@ def test_simultaneous_requests_share_one_collection(hub: Hub) -> None:
     def work() -> None:
         try:
             study(service, 3, 3)
-            service.push(ALICE)
+            push(service)
         except Exception as error:
             errors.append(error)
 
@@ -765,7 +765,7 @@ def test_a_server_that_always_wants_a_download_is_left_alone(hub: Hub, monkeypat
 
     monkeypatch.setattr(Collection, "sync_collection", full_sync)
     monkeypatch.setattr(Collection, "full_upload_or_download", replaced)
-    service.push(ALICE)
+    push(service)
     [session] = service._all_sessions()
     assert (len(downloads), session.failed, session.unsent) == (3, True, 1)
     monkeypatch.undo()

@@ -6,7 +6,6 @@ import os
 import shutil
 import threading
 import time
-from collections.abc import Callable
 
 import pytest
 from anki import errors as anki_errors
@@ -14,72 +13,16 @@ from anki.cards import Card
 from anki.collection import Collection
 from anki.consts import QUEUE_TYPE_MANUALLY_BURIED, QUEUE_TYPE_SIBLING_BURIED
 from anki.decks import DeckId
-from fastapi.testclient import TestClient
-from study_hub import ALICE, Hub, answer, reviews
+from study_hub import ALICE, Hub, answer, decks, push, reviews
 from test_sync_integration import _replace_server_collection
 
 from anki_sync_hub import study, study_review
 from anki_sync_hub.study import StudyService
-from anki_sync_hub.study_api import create_study_api
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("RUN_NETWORK_TESTS") != "1",
     reason="set RUN_NETWORK_TESTS=1 to permit local loopback servers",
 )
-
-
-class App:
-    """The study app's requests, as the browser sends them."""
-
-    def __init__(self, hub: Hub, service: StudyService | None = None):
-        self.service = service or hub.service()
-        # Without `with`, so that the service has no timer thread.
-        self.client = TestClient(create_study_api(hub.database, self.service))
-        self.sent = 0
-
-    def get(self, path: str, **params) -> dict:
-        response = self.client.get(f"/internal/study/accounts/{ALICE}/{path}", params=params)
-        assert response.status_code == 200, response.text
-        return response.json()
-
-    def post(self, path: str, body: dict | None = None, status: int = 200, **params) -> dict:
-        response = self.client.post(
-            f"/internal/study/accounts/{ALICE}/{path}", json=body, params=params
-        )
-        assert response.status_code == status, response.text
-        return response.json()
-
-    def request(self, turn: dict, rating: int, taken: int = 4200) -> dict:
-        self.sent += 1
-        return {
-            "answerId": f"answer-{self.sent}",
-            "cardId": turn["card"]["id"],
-            "reps": turn["card"]["reps"],
-            "rating": rating,
-            "takenMs": taken,
-        }
-
-    def answer(self, turn: dict, rating: int, taken: int = 4200, **params) -> dict:
-        return self.post("answers", self.request(turn, rating, taken), **params)
-
-
-@pytest.fixture
-def app(hub: Hub) -> Callable[[], App]:
-    return lambda: App(hub)
-
-
-def _decks(**decks: list[str]) -> Callable[[Collection], None]:
-    """Fill a phone. Each deck has the fronts of its cards, and "__" stands for a subdeck."""
-
-    def prepare(phone: Collection) -> None:
-        for name, fronts in decks.items():
-            deck = phone.decks.id(name.replace("__", "::"))
-            for front in fronts:
-                note = phone.new_note(phone.models.by_name("Basic"))
-                note["Front"] = front
-                phone.add_note(note, deck)
-
-    return prepare
 
 
 def _replace(hub: Hub, phone: Collection) -> None:
@@ -186,7 +129,7 @@ def test_ratings_outside_one_to_four_are_refused(hub: Hub, app) -> None:
 
 
 def test_undo_works_across_two_decks_and_ends_at_a_sync(hub: Hub, app) -> None:
-    phone = hub.phone(prepare=_decks(A=["a"], B=["b"]))
+    phone = hub.phone(prepare=decks(A=["a"], B=["b"]))
     study_app = app()
     turns = [study_app.get("next")]
     assert turns[0]["undo"] is None
@@ -283,22 +226,22 @@ def test_a_server_that_hangs_is_not_asked_at_every_answer(hub: Hub, app, monkeyp
 
 
 def test_decks_come_one_after_another_with_their_subdecks(hub: Hub, app) -> None:
-    hub.phone(prepare=_decks(B=["b"], A__Sub=["a sub"], A=["a"], Empty=[]))
+    hub.phone(prepare=decks(B=["b"], A__Sub=["a sub"], A=["a"], Empty=[]))
     study_app = app()
     turn = study_app.get("next")
     assert turn["counts"] == {"review": 0, "learning": 0, "new": 3, "done": 0}
-    decks = []
+    names = []
     while turn["state"] == "card":
-        decks.append(turn["card"]["deckName"])
+        names.append(turn["card"]["deckName"])
         turn = study_app.answer(turn, 4)
-    assert sorted(decks[:2]) == ["A", "A::Sub"]
-    assert decks[2] == "B"
+    assert sorted(names[:2]) == ["A", "A::Sub"]
+    assert names[2] == "B"
     assert turn["counts"] == {"review": 0, "learning": 0, "new": 0, "done": 3}
     assert "card" not in turn
 
 
 def test_one_deck_leaves_the_others_alone(hub: Hub, app) -> None:
-    phone = hub.phone(prepare=_decks(A=["a"], B=["b1", "b2"]))
+    phone = hub.phone(prepare=decks(A=["a"], B=["b1", "b2"]))
     deck = phone.decks.id_for_name("B")
     study_app = app()
     turn = study_app.get("next", deck=deck)
@@ -391,7 +334,7 @@ def test_an_answer_after_the_day_has_changed_is_accepted(hub: Hub, app) -> None:
 
 
 def test_the_end_of_a_review_shows_what_happened(hub: Hub, app) -> None:
-    hub.phone(prepare=_decks(A=["a1", "a2", "a3"], B=["b"]))
+    hub.phone(prepare=decks(A=["a1", "a2", "a3"], B=["b"]))
     study_app = app()
     deck = hub.phones[0].decks.id_for_name("A")
     study_app.answer(study_app.get("next", deck=hub.phones[0].decks.id_for_name("B")), 4)
@@ -417,7 +360,7 @@ def test_the_end_of_a_review_shows_what_happened(hub: Hub, app) -> None:
 
 
 def test_the_end_of_a_review_offers_the_next_deck(hub: Hub, app) -> None:
-    hub.phone(prepare=_decks(A=["a"], B=["b"], C=["c1", "c2"]))
+    hub.phone(prepare=decks(A=["a"], B=["b"], C=["c1", "c2"]))
     study_app = app()
     deck = hub.phones[0].decks.id_for_name("A")
     turn = study_app.answer(study_app.get("next", deck=deck), 4, deck=deck)
@@ -513,7 +456,7 @@ def test_a_replay_survives_a_crash(hub: Hub, app, monkeypatch, moment: str) -> N
         if moment == "before the download":
             patch.setattr(StudyService, "_download", no_download)
         with pytest.raises(Crash):
-            study_app.service.push(ALICE)
+            push(study_app.service)
     # Nothing is written after a crash, so take the files as they are.
     folder = hub.path / "study" / str(ALICE)
     shutil.copytree(folder, hub.path / "crashed" / str(ALICE))
@@ -582,7 +525,7 @@ def _clock_before_four(monkeypatch, seconds: int) -> None:
 
 def test_undo_after_the_day_has_changed(hub: Hub, app, monkeypatch) -> None:
     def prepare(phone: Collection) -> None:
-        _decks(A=["a1", "a2"])(phone)
+        decks(A=["a1", "a2"])(phone)
         phone.crt -= 2 * 86400
 
     hub.phone(prepare=prepare)
@@ -614,7 +557,7 @@ def _filtered(phone: Collection, search: str, deck: int = 0) -> int:
 
 def test_a_deck_that_does_not_reschedule(hub: Hub, app) -> None:
     def prepare(phone: Collection) -> None:
-        _decks(A=["a1", "a2"])(phone)
+        decks(A=["a1", "a2"])(phone)
         _filtered(phone, "deck:A")
         phone.set_config("collapseTime", 0)
 
@@ -640,7 +583,7 @@ def test_a_deck_that_does_not_reschedule(hub: Hub, app) -> None:
 
 
 def test_a_late_repeat_does_not_disturb_another_deck(hub: Hub, app) -> None:
-    phone = hub.phone(prepare=_decks(A=["a1", "a2"], B=["b1", "b2"]))
+    phone = hub.phone(prepare=decks(A=["a1", "a2"], B=["b1", "b2"]))
     a, b = phone.decks.id_for_name("A"), phone.decks.id_for_name("B")
     study_app = app()
     request = study_app.request(study_app.get("next", deck=a), 4)
@@ -664,7 +607,7 @@ def test_an_unknown_deck_changes_nothing(hub: Hub, app) -> None:
 
 
 def test_a_refused_answer_gets_a_card_that_can_be_studied(hub: Hub, app) -> None:
-    phone = hub.phone(prepare=_decks(A=["a1", "a2"], B=["b1", "b2", "b3"]))
+    phone = hub.phone(prepare=decks(A=["a1", "a2"], B=["b1", "b2", "b3"]))
     a, b = phone.decks.id_for_name("A"), phone.decks.id_for_name("B")
     study_app = app()
     tab = study_app.get("next", deck=a)
@@ -699,7 +642,7 @@ def test_a_repeated_undo_after_the_card_is_gone(hub: Hub, app) -> None:
 
 
 def test_choosing_decks_pushes_an_answer_out_of_the_undo_history(hub: Hub, app) -> None:
-    phone = hub.phone(prepare=_decks(A=["a1", "a2"], B=["b1", "b2"]))
+    phone = hub.phone(prepare=decks(A=["a1", "a2"], B=["b1", "b2"]))
     a, b = phone.decks.id_for_name("A"), phone.decks.id_for_name("B")
     study_app = app()
     turn = study_app.answer(study_app.get("next", deck=a), 4, deck=a)
@@ -712,7 +655,7 @@ def test_choosing_decks_pushes_an_answer_out_of_the_undo_history(hub: Hub, app) 
 
 
 def test_undo_is_not_offered_after_a_sync(hub: Hub, app) -> None:
-    phone = hub.phone(prepare=_decks(A=["a1", "a2"], B=["b1", "b2"]))
+    phone = hub.phone(prepare=decks(A=["a1", "a2"], B=["b1", "b2"]))
     a, b = phone.decks.id_for_name("A"), phone.decks.id_for_name("B")
     study_app = app()
     study_app.answer(study_app.get("next", deck=a), 4, deck=a)
@@ -743,7 +686,7 @@ def test_one_request_tries_a_broken_server_once(hub: Hub, app, monkeypatch, path
 
 def test_replaying_respects_what_another_client_did_to_a_card(hub: Hub, app) -> None:
     def prepare(phone: Collection) -> None:
-        _decks(A=["a", "b", "c", "d", "e"])(phone)
+        decks(A=["a", "b", "c", "d", "e"])(phone)
         phone.sched.set_due_date(phone.find_cards(""), "0")
 
     phone = hub.phone(prepare=prepare)
@@ -773,7 +716,7 @@ def test_replaying_respects_what_another_client_did_to_a_card(hub: Hub, app) -> 
 
 def test_replaying_answers_of_a_deck_that_does_not_reschedule(hub: Hub, app) -> None:
     def prepare(phone: Collection) -> None:
-        _decks(A=["a", "b", "c"])(phone)
+        decks(A=["a", "b", "c"])(phone)
         cards = phone.find_cards("")
         _filtered(phone, f"cid:{cards[1]},{cards[2]}")
 

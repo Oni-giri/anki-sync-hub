@@ -9,11 +9,13 @@ from collections.abc import Callable
 from pathlib import Path
 
 from anki.collection import Collection
+from fastapi.testclient import TestClient
 from test_sync_integration import _available_port, _resolve_initial_sync, _wait_for_health
 
 from anki_sync_hub.db import Database
 from anki_sync_hub.security import derive_sync_host_key, hash_sync_password
 from anki_sync_hub.study import StudyService
+from anki_sync_hub.study_api import create_study_api
 
 PASSWORD = "a long sync password"
 ALICE = 1
@@ -118,5 +120,69 @@ def study(service: StudyService, *ratings: int) -> list[int]:
     return cards
 
 
+def push(service: StudyService) -> None:
+    with service.open(ALICE) as session:
+        service.send(session)
+
+
+def change[T](service: StudyService, operation: Callable[[Collection], T]) -> T:
+    with service.open(ALICE) as session:
+        return service.change(session, operation)
+
+
 def reviews(collection: Collection) -> list[list[int]]:
     return collection.db.all("SELECT cid, ease, time FROM revlog ORDER BY id")
+
+
+class App:
+    """The study app's requests, as the browser sends them."""
+
+    def __init__(self, hub: Hub, service: StudyService | None = None):
+        self.service = service or hub.service()
+        # Without `with`, so that the service has no timer thread.
+        self.client = TestClient(create_study_api(hub.database, self.service))
+        self.sent = 0
+
+    def get(self, path: str, **params) -> dict:
+        response = self.client.get(f"/internal/study/accounts/{ALICE}/{path}", params=params)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def send(
+        self, method: str, path: str, body: dict | None = None, status: int = 200, **params
+    ) -> dict:
+        response = self.client.request(
+            method, f"/internal/study/accounts/{ALICE}/{path}", json=body, params=params
+        )
+        assert response.status_code == status, response.text
+        return response.json()
+
+    def post(self, path: str, body: dict | None = None, status: int = 200, **params) -> dict:
+        return self.send("POST", path, body, status, **params)
+
+    def request(self, turn: dict, rating: int, taken: int = 4200) -> dict:
+        self.sent += 1
+        return {
+            "answerId": f"answer-{self.sent}",
+            "cardId": turn["card"]["id"],
+            "reps": turn["card"]["reps"],
+            "rating": rating,
+            "takenMs": taken,
+        }
+
+    def answer(self, turn: dict, rating: int, taken: int = 4200, **params) -> dict:
+        return self.post("answers", self.request(turn, rating, taken), **params)
+
+
+def decks(**names: list[str]) -> Callable[[Collection], None]:
+    """Fill a phone. Each deck has the fronts of its cards, and "__" stands for a subdeck."""
+
+    def prepare(phone: Collection) -> None:
+        for name, fronts in names.items():
+            deck = phone.decks.id(name.replace("__", "::"))
+            for front in fronts:
+                note = phone.new_note(phone.models.by_name("Basic"))
+                note["Front"] = front
+                phone.add_note(note, deck)
+
+    return prepare

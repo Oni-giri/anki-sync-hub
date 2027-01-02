@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 import time
 
-from anki.collection import Collection
+from anki.collection import AddNoteRequest, Collection
 
 # Each deck has its cards for today (to review, learning, new), and a few that are not due.
 DECKS = {
@@ -144,3 +144,20 @@ def long_day(phone: Collection) -> None:
             row = (at, card, -1, ease, 30, 5, 2500, 2400, 1)
             db.execute("INSERT INTO revlog VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", *row)
     db.execute("UPDATE cards SET due = ? WHERE id = (SELECT min(id) FROM cards)", phone.sched.today)
+
+
+def large(phone: Collection) -> None:
+    """A deck with two subdecks and 10,000 cards, and a small one."""
+    basic = phone.models.by_name("Basic")
+    requests = []
+    for number in range(10_000):
+        note = phone.new_note(basic)
+        note["Front"], note["Back"] = f"Word {number}", f"Meaning {number}"
+        if number == 7777:
+            note["Back"] = 'The odd one: "x" :y*'
+        name = "Large::Verbs" if number % 2 else "Large::Nouns::Common"
+        requests.append(AddNoteRequest(note, phone.decks.id(name)))
+    phone.add_notes(requests)
+    note = phone.new_note(basic)
+    note["Front"], note["Back"] = "<b>Fett</b> Bold", "one<br>two"
+    phone.add_note(note, phone.decks.id("Small"))

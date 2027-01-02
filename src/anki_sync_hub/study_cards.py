@@ -178,7 +178,7 @@ def _audio(tags: list[AVTag], media_url: str) -> list[str | None]:
     ]
 
 
-def _language(front: str, everything: str) -> str | None:
+def language(front: str, everything: str) -> str | None:
     if _KANA.search(everything):
         return "ja"
     letters = _LETTER.findall(front)
@@ -237,9 +237,9 @@ def _plain(card: Card, notetype: NotetypeDict, media_url: str) -> dict[str, obje
             "details": [line.html for line in details],
         },
     }
-    language = _language(front_text, everything)
-    if language:
-        face["lang"] = language
+    lang = language(front_text, everything)
+    if lang:
+        face["lang"] = lang
     if hint and hint not in face["front"]["html"]:
         face["hint"] = hint
     return face
@@ -345,8 +345,8 @@ def card_words(card: Card) -> dict[str, str]:
         "front": _words(output.question_text),
         "back": _words(below if line else output.answer_text),
     }
-    language = _language(words["front"], f"{words['front']} {words['back']}")
-    return words | {"lang": language} if language else words
+    lang = language(words["front"], f"{words['front']} {words['back']}")
+    return words | {"lang": lang} if lang else words
 
 
 def card_face(card: Card, media_url: str) -> dict[str, object]:

@@ -5,13 +5,17 @@ import {
   useLoad, useState,
 } from "./lib.js";
 import { Empty, Icon, Notice, Toast, Waiting } from "./parts.js";
+import { Decks } from "./decks.js";
 import { Done } from "./done.js";
 import { Review } from "./review.js";
 import { Today } from "./today.js";
 
 
 const NAME = "Study";
-const SCREENS = [{ name: "Today", path: "/study", icon: "chart-no-axes-column" }];
+const SCREENS = [
+  { name: "Today", path: "/study", icon: "chart-no-axes-column" },
+  { name: "Decks", path: "/study/decks", icon: "layers" },
+];
 
 const city = (zone) => zone.split("/").at(-1).replaceAll("_", " ");
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -113,10 +117,12 @@ function Account({ accounts, account, onAccount }) {
   const say = useCallback((next) => setMessage({ ...next }), []);
   const api = useMemo(() => accountApi(account.id, setSync), [account.id]);
   const hub = { api, sync, say, account };
-  const today = useLoad(() => api.get("today"), `${account.id} ${path === "/study"} ${accounts.timezone}`);
-
   const reviewing = path === "/study/review";
-  const screen = SCREENS.find((known) => known.path === path);
+  const screen = SCREENS.findLast((known) => path === known.path || (known.path !== "/study" && path.startsWith(`${known.path}/`)));
+  // Both of these screens start with what is due today.
+  const wantsToday = path === "/study" || path.startsWith("/study/decks");
+  const today = useLoad(async () => (wantsToday ? api.get("today") : null), `${account.id} ${wantsToday && screen.name} ${accounts.timezone}`);
+
   useEffect(() => {
     document.title = reviewing ? `Review · ${NAME}` : screen && screen.path !== "/study" ? `${screen.name} · ${NAME}` : NAME;
   }, [path]);
@@ -124,6 +130,8 @@ function Account({ accounts, account, onAccount }) {
   const deck = Number(address.searchParams.get("deck")) || null;
   const screens = () => {
     if (path === "/study") return html`<${Today} hub=${hub} load=${today} />`;
+    const opened = path.match(/^\/study\/decks(?:\/(\d+))?$/);
+    if (opened) return html`<${Decks} hub=${hub} load=${today} deck=${opened[1] ? Number(opened[1]) : null} />`;
     if (path === "/study/done") {
       return html`<${Done} hub=${hub} since=${Number(address.searchParams.get("since")) || 0} deck=${deck} />`;
     }

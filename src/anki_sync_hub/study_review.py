@@ -54,7 +54,7 @@ def _spoken(label: str) -> str:
 _MINUTES = f"cards.queue IN ({QUEUE_TYPE_LRN}, {QUEUE_TYPE_PREVIEW})"
 
 
-def _deck_node(session: StudySession, deck_id: int | None):
+def deck_node(session: StudySession, deck_id: int | None):
     tree = session.collection.sched.deck_due_tree()
     if deck_id is None:
         return tree
@@ -94,7 +94,7 @@ def done_today(session: StudySession, deck_id: int | None) -> int:
 
 def in_scope(session: StudySession, deck_id: int | None) -> str:
     """The same as `_scope`, for a deck that the browser names."""
-    _deck_node(session, deck_id)
+    deck_node(session, deck_id)
     return _scope(session, deck_id)
 
 
@@ -111,7 +111,7 @@ def cards_waiting(session: StudySession, deck_id: int | None) -> dict[str, int] 
 def next_card(session: StudySession, deck_id: int | None) -> dict[str, object]:
     """Hand out the next card of one deck, or of all decks in order."""
     collection = session.collection
-    node = _deck_node(session, deck_id)
+    node = deck_node(session, deck_id)
     session.handed = None
     if deck_id is None:
         decks = [child.deck_id for child in node.children if cards_left(child)]
@@ -168,7 +168,7 @@ def answer(
         # The first response got lost on its way.
         return session.responses[answer_id] | sync_state(session)
     # An unknown deck must be refused before anything changes.
-    _deck_node(session, deck_id)
+    deck_node(session, deck_id)
     collection, handed = session.collection, session.handed
     try:
         card = collection.get_card(card_id)
@@ -208,7 +208,7 @@ def undo(session: StudySession, deck_id: int | None, answer_id: str | None) -> d
     `answer_id` says which one the user saw. Without it, a repeated request would take back two.
     """
     collection, steps = session.collection, session.steps
-    _deck_node(session, deck_id)
+    deck_node(session, deck_id)
     if session.undone is not None and answer_id == session.undone.answer_id:
         return current_card(session, deck_id)
     last = _last_answer(session)
@@ -260,6 +260,18 @@ def cards_left(node) -> int:
     return node.review_count + node.learn_count + node.new_count
 
 
+def deck_row(node) -> dict[str, object]:
+    """One deck in a list, with its subdecks counted in."""
+    return {
+        "id": node.deck_id,
+        "name": node.name,
+        "cards": node.total_including_children,
+        "review": node.review_count,
+        "learning": node.learn_count,
+        "new": node.new_count,
+    }
+
+
 def deck_counts(session: StudySession, deck_id: int | None, node) -> dict[str, int]:
     """What is left today in a deck, or in all decks if `node` is the whole tree."""
     nodes = node.children if deck_id is None else [node]
@@ -278,7 +290,7 @@ def _shape(session: StudySession, deck_id: int | None, state: str) -> dict[str, 
         # For the end of the review. The clock of the browser can be wrong.
         "now": int(time.time() * 1000),
         "dayStart": (session.collection.sched.day_cutoff - 86400) * 1000,
-        "counts": deck_counts(session, deck_id, _deck_node(session, deck_id)),
+        "counts": deck_counts(session, deck_id, deck_node(session, deck_id)),
         "undo": {"rating": last.rating, "answerId": last.answer_id} if last else None,
     } | sync_state(session)
 

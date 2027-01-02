@@ -687,7 +687,9 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
 .ak-list ul {
   margin-inline: -14px;
 }
-.ak-list button {
+.ak-list :is(a, button) {
+  box-sizing: border-box;
+  text-decoration: none;
   font: inherit;
   letter-spacing: inherit;
   color: inherit;
@@ -705,13 +707,13 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
   align-items: center;
   transition: background-color 160ms var(--om-ease);
 }
-.ak-list button > .ak-icon {
+.ak-list :is(a, button) > .ak-icon {
   display: none;
 }
-.ak-list button:hover {
+.ak-list :is(a, button):hover {
   background: var(--om-hover);
 }
-.ak-list button[aria-current] {
+.ak-list :is(a, button)[aria-current] {
   background: var(--om-selected);
 }
 .ak-list b {
@@ -744,6 +746,10 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
+}
+.ak-deckhead > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 .ak-deckhead h2 {
   font-size: 28px;
@@ -844,12 +850,26 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
   align-items: center;
   gap: 4px;
 }
-.ak-step output {
-  min-inline-size: 2.4em;
+.ak-step input {
+  box-sizing: border-box;
+  inline-size: 3.3em;
+  min-block-size: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px; /* omakase-ignore: study design */
+  background: none;
+  color: inherit;
   text-align: center;
+  font: inherit;
+  letter-spacing: inherit;
   font-size: 17px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.ak-step input:hover,
+.ak-step input:focus {
+  border-color: var(--om-control);
+  background: var(--om-surface);
 }
 .ak-find {
   display: flex;
@@ -908,7 +928,7 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
   font-size: 18px;
   font-weight: 500;
 }
-.ak-cards button > span {
+.ak-cards button > span:not(.ak-icon) {
   font-size: 15px;
   color: var(--om-muted);
   overflow: hidden;
@@ -924,6 +944,74 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
 }
 .ak-cards svg {
   color: var(--om-subtle);
+}
+.ak-cards b,
+.ak-missed li > b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.ak-more {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-block: 14px 18px;
+  font-size: 14px;
+  color: var(--om-muted);
+}
+.ak-more .om-btn {
+  min-block-size: 44px;
+}
+/* Decks inside a deck, and the way back up */
+.ak-subdecks a {
+  box-sizing: border-box;
+  inline-size: calc(100% + 24px);
+  margin-inline: -12px;
+  padding: 8px 12px;
+  min-block-size: 56px;
+  border-radius: 10px; /* omakase-ignore: study design */
+  color: inherit;
+  text-decoration: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 16px;
+  gap: 12px;
+  align-items: center;
+  transition: background-color 160ms var(--om-ease);
+}
+.ak-subdecks a:hover {
+  background: var(--om-hover);
+}
+.ak-subdecks li + li {
+  border-block-start: 1px solid var(--om-line);
+}
+.ak-subdecks b {
+  display: block;
+  font-size: 15.5px;
+  overflow-wrap: anywhere;
+}
+.ak-subdecks :is(small, a > span + span) {
+  font-size: 13.5px;
+  color: var(--om-muted);
+}
+.ak-subdecks strong {
+  font-size: 15.5px;
+  color: var(--om-text);
+}
+.ak-subdecks .ak-icon {
+  color: var(--om-subtle);
+}
+.ak-over-decks {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 14px;
+  margin-block-end: 4px;
+}
+.ak-over-decks a + a::before {
+  content: "›";
+  display: inline-block;
+  margin-inline: 8px;
 }
 .ak-none {
   font-size: 15px;
@@ -1351,6 +1439,42 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
 }
 .ak-done .ak-note {
   grid-area: auto;
+}
+/* The edit window */
+.ak-edit-form form {
+  display: grid;
+  gap: 18px;
+  padding: 26px 28px 0;
+}
+.ak .ak-edit-form h1 {
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.04em; /* omakase-ignore: study design */
+}
+.ak-edit-form .ak-hint,
+.ak-edit-form .ak-aside {
+  margin-block-start: 0;
+}
+.ak .ak-edit-form .om-input[data-code] {
+  font-family: var(--om-mono);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+/* A note can have many fields, and the buttons stay in sight. */
+.ak-edit-form .ak-foot {
+  position: sticky;
+  inset-block-end: 0;
+  flex-wrap: wrap;
+  margin: 0 -28px;
+  padding: 12px 28px 22px;
+  background: var(--om-surface);
+}
+.ak-edit-form .ak-trouble {
+  flex: 1 0 100%;
+  color: var(--om-tone-fg);
+}
+.ak .ak-edit-form textarea.om-input[rows="1"] {
+  min-block-size: 48px;
 }
 /* End of the day */
 .ak-done {
@@ -1818,17 +1942,17 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
   .ak-list li {
     margin: 0;
   }
-  .ak-list button {
+  .ak-list :is(a, button) {
     grid-template-columns: 1fr auto auto 16px;
     border-radius: 16px; /* omakase-ignore: study design */
   }
-  .ak-list button > .ak-icon {
+  .ak-list :is(a, button) > .ak-icon {
     display: block;
   }
-  .ak-list button[aria-current] {
+  .ak-list :is(a, button)[aria-current] {
     background: none;
   }
-  .ak-list button:hover {
+  .ak-list :is(a, button):hover {
     background: var(--om-hover);
   }
   .ak-two[data-open="true"] {
@@ -1892,6 +2016,28 @@ i:hover > .ak-tip:is([data-side="start"], [data-side="end"]) {
   }
   .ak-cards small {
     grid-area: 1 / 2 / span 2;
+  }
+  /* The way back is a button here. */
+  .ak-over-decks {
+    display: none;
+  }
+  /* A sheet from the bottom, where the thumbs are. */
+  .ak-edit-form {
+    inline-size: 100%;
+    max-inline-size: 100%;
+    margin: auto 0 0;
+    border-radius: 28px 28px 0 0; /* omakase-ignore: study design */
+  }
+  .ak-edit-form form {
+    padding: 24px 20px 0;
+  }
+  .ak-edit-form .ak-foot {
+    margin-inline: -20px;
+    padding: 12px 20px 24px;
+  }
+  .ak-edit-form .ak-foot .om-btn {
+    flex: 1;
+    min-block-size: 52px;
   }
   .ak-add {
     display: flex;

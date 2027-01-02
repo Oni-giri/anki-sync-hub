@@ -1,6 +1,7 @@
 // The review: one card, its answer, and how well you knew it.
 import { NoAnswer, Refused } from "./api.js";
 import { Card, playSounds, shortFront } from "./card.js";
+import { EditCard } from "./edit.js";
 import {
   go, html, many, pause, takesKeys, takesText, useEffect, useRef, useState, waitFor,
 } from "./lib.js";
@@ -106,11 +107,13 @@ export function Review({ hub, deck }) {
   const [last, setLast] = useState("");
   const [error, setError] = useState(null);
   const [stage, setStage] = useState("new");
+  const [editing, setEditing] = useState(null);
+  const [edits, setEdits] = useState(0);
   const shownAt = useRef(0);
   const openedAt = useRef(0);
   const busy = useRef(false);
 
-  const show = (next, { opened = false, text = "" } = {}) => {
+  const show = (next, { opened = false, text = "", quiet = false } = {}) => {
     shownAt.current = performance.now();
     openedAt.current = opened ? shownAt.current : 0;
     const since = began(api.id, deck, next);
@@ -126,7 +129,7 @@ export function Review({ hub, deck }) {
     setError(null);
     if (next.state === "card") {
       const { card } = next;
-      if (card.autoplay) playSounds(card[opened ? "back" : "front"].audio);
+      if (card.autoplay && !quiet) playSounds(card[opened ? "back" : "front"].audio);
     } else {
       playSounds([]);
       // Nothing is left now, so the answers can go to the other devices. That ends undo.
@@ -241,6 +244,18 @@ export function Review({ hub, deck }) {
     }
   };
 
+  // The same card with its new text. Undo is over, because an edit is sent at once.
+  const edited = async () => {
+    try {
+      const next = await api.get(`next${query}`);
+      const same = next.card?.id === card.id;
+      show(next, { opened: same && open, text: last, quiet: same });
+      setEdits((count) => count + 1);
+    } catch {
+      say({ text: "Saved. No connection to the hub, so the card still shows its old text." });
+    }
+  };
+
   const keys = (event) => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     if (takesText(event.target) || document.querySelector("dialog[open]")) return;
@@ -265,7 +280,7 @@ export function Review({ hub, deck }) {
     return () => removeEventListener("keydown", listen);
   }, []);
 
-  const main = useFocus(`${card?.id} ${card?.reps} ${open} ${turn?.state}`);
+  const main = useFocus(`${card?.id} ${card?.reps} ${open} ${turn?.state} ${edits}`);
 
   const lost = sending?.failed && html`
     <div class="ak-lost" role="alert">
@@ -330,9 +345,13 @@ export function Review({ hub, deck }) {
     <main class="ak-study" aria-label="Review">
       ${top}
       <div class="stack">
-        <${Card} key=${`${card.id} ${card.reps}`} face=${card} open=${open} media=${api.media}
-          arriving=${turn.gettingMedia !== undefined} onKey=${keys} onFocus=${() => main.current?.focus({ preventScroll: true })} />
+        <${Card} key=${`${card.id} ${card.reps} ${edits}`} face=${card} open=${open} media=${api.media}
+          arriving=${turn.gettingMedia !== undefined} onKey=${keys} onFocus=${() => main.current?.focus({ preventScroll: true })}>
+          <button type="button" class="om-btn om-ghost om-icon-btn ak-edit" aria-label="Edit this card"
+            disabled=${Boolean(sending)} onClick=${() => setEditing(card.noteId)}><${Icon} name="pencil" /></button>
+        </${Card}>
       </div>
+      ${editing && html`<${EditCard} key=${editing} hub=${hub} note=${editing} onSaved=${edited} onClose=${() => setEditing(null)} />`}
       <div class="reply">
         ${lost || (open
           ? html`

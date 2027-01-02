@@ -36,6 +36,9 @@ export function Mix({ counts, done = 0, large = false }) {
   `;
 }
 
+// A card in a list. An image alone has no words.
+export const nameOf = (card) => card.front || "A card without text";
+
 export const left = (counts) => counts.review + counts.learning + counts.new;
 
 export function Notice({ tone = "amber", children, action, onAction }) {
