@@ -140,18 +140,18 @@ def create_study_api(database: Database, study: StudyService) -> FastAPI:
 
     @router.post("/accounts/{account_id}/sync")
     def push(account_id: int) -> dict[str, object]:
-        study.push(account_id)
         with study.open(account_id) as session:
+            study.send(session)
             return study_review.sync_state(session)
 
     @router.post("/accounts/{account_id}/seen")
     def seen(account_id: int, payload: StudySeen) -> dict[str, object]:
-        study.acknowledge(
-            account_id,
-            skipped_answers=payload.skipped_answers,
-            lost_changes=payload.lost_changes,
-        )
         with study.open(account_id) as session:
+            saved = session.saved
+            saved.save(
+                skipped_answers=max(0, saved.skipped_answers - payload.skipped_answers),
+                lost_changes=max(0, saved.lost_changes - payload.lost_changes),
+            )
             return study_review.sync_state(session)
 
     @router.get("/accounts/{account_id}/media/{name:path}")
