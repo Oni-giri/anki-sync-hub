@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic.alias_generators import to_camel
 
 MAX_BATCH_SIZE = 100
 MAX_ID = 2**63 - 1
@@ -139,3 +140,26 @@ class CardsUpdate(BaseModel):
     )
     suspended: bool | None = None
     flag: int | None = Field(default=None, ge=0, le=7, description="0 removes the flag.")
+
+
+class StudyModel(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, extra="forbid")
+
+
+class StudyAnswer(StudyModel):
+    answer_id: str = Field(min_length=1, max_length=64)
+    card_id: int = Field(gt=0)
+    rating: int = Field(strict=True, ge=1, le=4, description="Again, Hard, Good or Easy.")
+    taken_ms: int = Field(ge=0, le=86_400_000)
+    reps: int | None = Field(default=None, ge=0, description="From the card, as it was shown.")
+
+
+class StudyUndo(StudyModel):
+    answer_id: str = Field(min_length=1, max_length=64)
+
+
+class StudySeen(StudyModel):
+    """Losses that the app has shown to the user."""
+
+    skipped_answers: int = Field(default=0, ge=0)
+    lost_changes: int = Field(default=0, ge=0)
