@@ -34,7 +34,27 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install -e '.[dev]'
-      - run: pytest -q tests/test_sync_integration.py tests/test_study_sync.py
+      - run: pytest -q tests/test_sync_integration.py tests/test_study_*.py
+
+  # Cards from shared decks must not run anything, and the app has to work in Safari too.
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+      RUN_BROWSER_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e '.[dev,browser]'
+      - run: playwright install --with-deps ${{ matrix.browser }}
+      - run: pytest -q tests/browser
 
   container:
     runs-on: ubuntu-latest

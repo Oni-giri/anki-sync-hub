@@ -8,15 +8,22 @@ from typing import Annotated
 
 import anyio
 from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
-from starlette.responses import JSONResponse
+from starlette.responses import FileResponse, JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import __version__, study_review
 from .db import Database
+from .media import served_type
 from .schemas import StudyAnswer, StudySeen, StudyTimezone, StudyUndo
 from .study import StudyConflict, StudyNotFound, StudyService, StudyUnavailable
 
 STUDY_PREFIX = "/internal/study"
+# For a file that someone opens by itself. An SVG could run scripts otherwise.
+MEDIA_HEADERS = {
+    "Cache-Control": "private, max-age=86400",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    "X-Content-Type-Options": "nosniff",
+}
 # A deck and its subdecks. Without it, all decks.
 DeckQuery = Annotated[int | None, Query(alias="deck", ge=1)]
 
@@ -146,6 +153,20 @@ def create_study_api(database: Database, study: StudyService) -> FastAPI:
         )
         with study.open(account_id) as session:
             return study_review.sync_state(session)
+
+    @router.get("/accounts/{account_id}/media/{name:path}")
+    def media(account_id: int, name: str) -> FileResponse:
+        path = study.media_file(account_id, name)
+        if path is None:
+            # It can still be on its way.
+            raise HTTPException(status_code=404, detail="No such file yet.")
+        media_type = served_type(path.name)
+        return FileResponse(
+            path,
+            media_type=media_type or "application/octet-stream",
+            filename=None if media_type else path.name,
+            headers=MEDIA_HEADERS,
+        )
 
     api.include_router(router)
     return api

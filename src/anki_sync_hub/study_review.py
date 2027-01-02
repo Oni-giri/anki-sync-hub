@@ -22,11 +22,17 @@ from .study import (
     build_answer,
     scheduling_states,
 )
+from .study_cards import card_face
 
 # Anki writes "<10m" with an invisible character on each side of the number.
 _ISOLATES = str.maketrans("", "", "\u2068\u2069")
 _TIME = re.compile(r"(<?)([\d.]+)(s|m|h|d|mo|y)")
 _UNITS = {"s": "sec", "m": "min", "h": "hour", "d": "day", "mo": "month", "y": "year"}
+
+
+def media_url(account_id: int) -> str:
+    """Where the browser finds the files of an account."""
+    return f"/api/study/accounts/{account_id}/media/"
 
 
 def _spoken(label: str) -> str:
@@ -205,6 +211,7 @@ def _hand_out(
             "deckName": collection.decks.name(card.did),
             "reps": card.reps,
             "times": [_spoken(label) for label in collection.sched.describe_next_states(states)],
+            **card_face(card, media_url(session.account_id)),
         }
     }
 
@@ -238,6 +245,9 @@ def sync_state(session: StudySession) -> dict[str, object]:
         "syncFailed": session.failed,
         "noCards": session.server_is_empty or session.collection.is_empty(),
     }
+    files = session.media_progress()
+    if files is not None:
+        state["gettingMedia"] = files
     if session.saved.skipped_answers:
         state["skippedAnswers"] = session.saved.skipped_answers
     if session.saved.lost_changes:
