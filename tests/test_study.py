@@ -1,14 +1,16 @@
 import logging
 import re
 import sqlite3
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
 import pytest
 import uvicorn
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from anki_sync_hub import cli
+from anki_sync_hub import cli, mcp_server
 from anki_sync_hub.config import Settings
 from anki_sync_hub.db import Database
 from anki_sync_hub.main import SESSION_COOKIE, create_app
@@ -111,6 +113,9 @@ def test_internal_study_routes_open_only_with_the_key(tmp_path: Path) -> None:
                 assert response.status_code == 401, (path, headers)
                 assert "alice" not in response.text
         assert client.get("/internal/study/accounts", headers=key).status_code == 200
+        for first, second in (("wrong", key["X-Study-Key"]), (key["X-Study-Key"], "wrong")):
+            twice = [("X-Study-Key", first), ("X-Study-Key", second)]
+            assert client.get("/internal/study/accounts", headers=twice).status_code == 401
         assert client.get("/internal/study/unknown", headers=key).status_code == 404
         # A redirect would show the browser an internal address.
         assert (
@@ -182,6 +187,82 @@ def test_forwarding_keeps_the_path_as_it_was_and_inside_the_study_routes(hub: Te
     assert hub.sent == []
 
 
+def test_public_routes_do_not_lead_into_the_study_routes(hub: TestClient) -> None:
+    """Umbrel lets these prefixes through without a login, so the key must not be all there is."""
+    hub.database.create_sync_user("alice", "hash")
+    hub.cookies.clear()
+    key = {"X-Study-Key": hub.database.study_key()}
+    for prefix in ("/api/v1", "/mcp", "/sync", "/msync"):
+        for up in ("..%2f..%2f", "..%2f", "%2e%2e/%2e%2e/", "a/..%2f..%2f..%2f"):
+            for target in ("internal/study/accounts", "health"):
+                for method in ("GET", "POST"):
+                    response = hub.request(method, f"{prefix}/{up}{target}", headers=key)
+                    assert response.status_code == 404, (method, prefix, up, target)
+    assert hub.sent == []
+
+    # The key is the hub's own, so no public route passes one on.
+    hub.get("/api/v1/decks", headers=key)
+    assert [request.url.path for request in hub.sent] == ["/api/v1/decks"]
+    assert "x-study-key" not in hub.sent[0].headers
+
+
+def test_answers_from_the_study_service_reach_the_browser_safely(hub: TestClient) -> None:
+    media_policy = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+
+    class Empty(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b""
+
+    async def upstream(request: httpx.Request) -> httpx.Response:
+        name = request.url.path.rsplit("/", 1)[1]
+        headers = {"Set-Cookie": f"{SESSION_COOKIE}=stolen; Path=/"}
+        if name == "card.svg":
+            headers["Content-Security-Policy"] = media_policy
+        if name == "absolute":
+            headers["Location"] = "http://mcp.internal:8082/internal/study/accounts?a=1"
+        if name == "relative":
+            headers["Location"] = "/internal/study/accounts"
+        if name == "outside":
+            headers["Location"] = "https://example.com/internal/study/accounts"
+        return httpx.Response(
+            307 if "Location" in headers else 200, headers=headers, stream=Empty()
+        )
+
+    hub.app.state.http = httpx.AsyncClient(transport=httpx.MockTransport(upstream))
+    answers = {
+        name: hub.get(f"/api/study/{name}", follow_redirects=False)
+        for name in ("card.svg", "plain", "absolute", "relative", "outside")
+    }
+
+    # An SVG opened by itself must keep the policy that stops its scripts.
+    assert answers["card.svg"].headers.get_list("content-security-policy") == [media_policy]
+    assert answers["card.svg"].headers["x-content-type-options"] == "nosniff"
+    assert "script-src 'self'" in answers["plain"].headers["content-security-policy"]
+    assert answers["absolute"].headers["location"] == "/api/study/accounts?a=1"
+    assert answers["relative"].headers["location"] == "/api/study/accounts"
+    assert answers["outside"].headers["location"] == "https://example.com/internal/study/accounts"
+    assert all("set-cookie" not in answer.headers for answer in answers.values())
+    assert {row["route"] for row in hub.database.metrics()} == {"/api/study"}
+
+
+def test_study_routes_start_and_stop_with_the_service(tmp_path: Path, monkeypatch) -> None:
+    events = []
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        events.append("start")
+        yield
+        events.append("stop")
+
+    monkeypatch.setattr(
+        mcp_server, "create_study_api", lambda _database: FastAPI(lifespan=lifespan)
+    )
+    with TestClient(create_mcp_app(_settings(tmp_path))) as client:
+        assert client.get("/health").status_code == 200
+        assert events == ["start"]
+    assert events == ["start", "stop"]
+
+
 def test_study_page_needs_the_session_and_has_its_own_policy(hub: TestClient) -> None:
     for path in ("/study", "/study/", "/study/review", "/study/decks/12"):
         page = hub.get(path, follow_redirects=False)
@@ -205,7 +286,8 @@ def test_study_page_needs_the_session_and_has_its_own_policy(hub: TestClient) ->
     for path, back in {
         "/study": "/?next=%2Fstudy",
         "/study/decks/12": "/?next=%2Fstudy%2Fdecks%2F12",
-        "/study/a%26next%3D%2F%2Fx.invalid": "/?next=%2Fstudy%2Fa%26next%3D%2F%2Fx.invalid",
+        "/study/add?front=a%26b": "/?next=%2Fstudy%2Fadd%3Ffront%3Da%2526b",
+        "/study/a%3Fb%26next%3Dc": "/?next=%2Fstudy%2Fa%253Fb%2526next%253Dc",
     }.items():
         response = hub.get(path, follow_redirects=False)
         assert (response.status_code, response.headers["location"]) == (303, back)
@@ -234,6 +316,8 @@ def test_study_content_stays_out_of_the_log(capsys) -> None:
             "/internal/study/accounts/1/media/secret.png",
             "/api/study/accounts/1/decks/5/cards?search=secret",
             "/api/study/secret",
+            "/%61pi/stud%79/accounts/1/media/secret%0a.png",
+            "/api/study/accounts%2F1%2Fduplicate?front=secret",
             "/api/study/accounts/1/today",
             "/api/v1/decks?limit=5",
         ):

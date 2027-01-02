@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import logging
 import re
+from urllib.parse import unquote
 
 import uvicorn
 
@@ -13,7 +14,7 @@ from .supervisor import SyncSupervisor, check_sync_health, probe_http_health
 # Study addresses can hold the front of a new card, a search, or a file name. The log keeps the
 # account and the kind of request, and drops the rest.
 _STUDY_ADDRESS = re.compile(
-    r"(/(?:api|internal)/study(?:/accounts(?:/\d+(?:/[a-z]+)?)?)?)(?=[/?]|$)(.*)"
+    r"((?:https?://[^/]+)?/(?:api|internal)/study(?:/accounts(?:/\d+(?:/[a-z]+)?)?)?)(?=[/?]|$)"
 )
 
 
@@ -25,8 +26,12 @@ class HideStudyContent(logging.Filter):
 
     @staticmethod
     def _shorten(value: object) -> object:
-        match = _STUDY_ADDRESS.search(str(value))
-        return f"{str(value)[: match.end(1)]}{'…' if match[2] else ''}" if match else value
+        # The router decodes an address before it matches, so this has to do the same.
+        address = unquote(str(value))
+        match = _STUDY_ADDRESS.match(address)
+        if match is None:
+            return value
+        return match[1] if match[1] == address else f"{match[1]}…"
 
 
 def configure_logging() -> None:

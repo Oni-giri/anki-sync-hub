@@ -34,8 +34,8 @@ class StudyKeyMiddleware:
         ):
             await self.app(scope, receive, send)
             return
-        given = dict(scope["headers"]).get(b"x-study-key", b"")
-        if not hmac.compare_digest(given, self.key):
+        given = [value for name, value in scope["headers"] if name.lower() == b"x-study-key"]
+        if len(given) != 1 or not hmac.compare_digest(given[0], self.key):
             response = JSONResponse({"detail": "The study key is wrong."}, status_code=401)
             await response(scope, receive, send)
             return

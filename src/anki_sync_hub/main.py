@@ -39,7 +39,7 @@ from .security import (
 SESSION_COOKIE = "anki_hub_session"
 STATIC_DIR = Path(__file__).with_name("static")
 # What a browser may not decide for itself when its request goes on to /internal/study.
-STUDY_DROPPED_HEADERS = frozenset({"authorization", "cookie", "x-study-key"})
+STUDY_DROPPED_HEADERS = frozenset({"authorization", "cookie"})
 
 
 def _directory_size(path: Path) -> int:
@@ -154,10 +154,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Framed cards inherit the policy of the study page, and bring their own styles.
         study_page = request.url.path == "/study" or request.url.path.startswith("/study/")
         style_src = "'self' 'unsafe-inline'" if study_page else "'self'"
-        response.headers["Content-Security-Policy"] = (
+        policy = (
             f"default-src 'self'; script-src 'self'; style-src {style_src}; "
             "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"
         )
+        if request.url.path.startswith("/api/study/"):
+            # Media from a shared deck is sent with a stricter policy of its own.
+            response.headers.setdefault("Content-Security-Policy", policy)
+        else:
+            response.headers["Content-Security-Policy"] = policy
         return response
 
     def signed_in(session: str | None) -> bool:
@@ -368,20 +373,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         dependencies=[Depends(require_owner)],
     )
     async def study_api_proxy(path: str, request: Request):
-        # The HTTP client resolves dot segments, which would lead out of /internal/study.
-        if {".", ".."} & set(path.split("/")):
-            raise HTTPException(status_code=404, detail="Not found.")
         return await proxy_sync_request(
             request,
             "internal/study",
-            # The path arrives decoded. Without this, "?" or "#" in a file name would end it.
-            quote(path),
+            path,
             app.state.http,
             database,
             settings.mcp_internal_url,
             service_name="study",
             drop_headers=STUDY_DROPPED_HEADERS,
             add_headers={"X-Study-Key": study_key},
+            public_namespace="api/study",
         )
 
     async def forward_sync(namespace: str, path: str, request: Request):
@@ -431,10 +433,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/study", include_in_schema=False)
     @app.get("/study/{path:path}", include_in_schema=False)
     def study_app(
-        path: str = "", session: str | None = Cookie(default=None, alias=SESSION_COOKIE)
+        request: Request,
+        path: str = "",
+        session: str | None = Cookie(default=None, alias=SESSION_COOKIE),
     ) -> Response:
         if not signed_in(session):
-            address = f"/study/{path}" if path else "/study"
+            address = f"/study/{quote(path)}" if path else "/study"
+            if request.url.query:
+                address += f"?{request.url.query}"
             return RedirectResponse(f"/?next={quote(address, safe='')}", status_code=303)
         return FileResponse(STATIC_DIR / "study" / "index.html")
 
