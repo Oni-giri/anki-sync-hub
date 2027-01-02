@@ -55,6 +55,10 @@ class Settings:
     def automation_dir(self) -> Path:
         return self.data_dir / "automation"
 
+    @property
+    def study_dir(self) -> Path:
+        return self.data_dir / "study"
+
     def ensure_directories(self) -> None:
-        for path in (self.control_dir, self.sync_dir, self.automation_dir):
+        for path in (self.control_dir, self.sync_dir, self.automation_dir, self.study_dir):
             path.mkdir(parents=True, exist_ok=True)

@@ -2,12 +2,46 @@ from __future__ import annotations
 
 import argparse
 import logging
+import re
+from urllib.parse import unquote
 
 import uvicorn
 
 from .config import Settings
 from .db import Database
 from .supervisor import SyncSupervisor, check_sync_health, probe_http_health
+
+# Study addresses can hold the front of a new card, a search, or a file name. The log keeps the
+# account and the kind of request, and drops the rest.
+_STUDY_ADDRESS = re.compile(
+    r"((?:https?://[^/]+)?/(?:api|internal)/study(?:/accounts(?:/\d+(?:/[a-z]+)?)?)?)(?=[/?]|$)"
+)
+
+
+class HideStudyContent(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(self._shorten(value) for value in record.args)
+        return True
+
+    @staticmethod
+    def _shorten(value: object) -> object:
+        # The router decodes an address before it matches, so this has to do the same.
+        address = unquote(str(value))
+        match = _STUDY_ADDRESS.match(address)
+        if match is None:
+            return value
+        return match[1] if match[1] == address else f"{match[1]}…"
+
+
+def configure_logging() -> None:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
+    # Both write the address of every request.
+    for name in ("uvicorn.access", "httpx"):
+        logging.getLogger(name).addFilter(HideStudyContent())
 
 
 def main() -> int:
@@ -20,10 +54,7 @@ def main() -> int:
     hc.add_argument("service", choices=("web", "sync", "mcp"))
     args = parser.parse_args()
 
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    configure_logging()
     settings = Settings.from_env()
 
     if args.command == "healthcheck":

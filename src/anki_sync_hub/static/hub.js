@@ -372,6 +372,8 @@ async function loadDashboard() {
   renderStatus(status);
   if (before !== JSON.stringify([users, tokens]) || $("#dashboard-view").hidden) renderLists();
   show("dashboard");
+  // Once this page is open, signing in again should come back to it.
+  if (window.location.search) window.history.replaceState(null, "", "/");
 
   window.clearTimeout(pollTimer);
   const waiting = status.syncService === "waiting-for-user" && !users.some((user) => user.enabled);
@@ -483,6 +485,15 @@ async function copyFrom(button) {
 
 /* ---- events ---- */
 
+// Where the study app wants people back after signing in, or null. Anything else in the address is ignored.
+function studyAddress() {
+  const next = new URLSearchParams(window.location.search).get("next");
+  if (!next || !URL.canParse(next, window.location.origin)) return null;
+  const address = new URL(next, window.location.origin);
+  const inStudy = address.origin === window.location.origin && /^\/study(\/|$)/.test(address.pathname);
+  return inStudy ? address.href : null;
+}
+
 onSubmit($("#setup-form"), { username: required("Enter a username."), password: newPassword }, async (fields) => {
   await api("/api/setup", { method: "POST", body: { username: fields.username.value, password: fields.password.value } });
   await boot();
@@ -500,6 +511,12 @@ onSubmit($("#login-form"), {
       error.message = "Wrong username or password.";
     }
     throw error;
+  }
+  // The study app sends people here to sign in, and gets them back where they were.
+  const next = studyAddress();
+  if (next) {
+    window.location.replace(next);
+    return;
   }
   await loadDashboard();
   resetForm($("#login-form"));
