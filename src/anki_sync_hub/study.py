@@ -482,7 +482,7 @@ class StudyService:
             session.media_started = now
             session.collection.sync_media(auth)
 
-    def _exchange(self, session: StudySession, auth: SyncAuth) -> str:
+    def _exchange(self, session: StudySession, auth: SyncAuth, *, again: int = 2) -> str:
         # A restart can have interrupted this.
         self._replay(session)
         collection = session.collection
