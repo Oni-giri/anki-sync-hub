@@ -44,6 +44,15 @@ python3 -m venv .venv
 .venv/bin/pytest
 ```
 
+The browser UI is plain HTML, CSS, and JavaScript in `src/anki_sync_hub/static`,
+built with [Omakase](https://github.com/Oni-giri/omakase-design) in its Grove
+style. Follow `static/omakase/AGENTS.md` when you change it, and never edit the
+files in `static/omakase`. Check your changes with:
+
+```bash
+node src/anki_sync_hub/static/omakase/scripts/check.mjs src
+```
+
 Run the portable container stack with:
 
 ```bash

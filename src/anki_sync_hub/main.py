@@ -141,6 +141,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if not _origin_matches_host(origin, host):
                 return Response("Origin does not match this server.", status_code=403)
         response = await call_next(request)
+        if not request.url.path.startswith(("/api/", "/sync/", "/msync/", "/mcp")):
+            # Without this, browsers reuse the page and its files for hours after an update,
+            # and can pair a new page with an old script. The ETag keeps the check cheap.
+            response.headers["Cache-Control"] = "no-cache"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"

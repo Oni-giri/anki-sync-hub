@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-theme="studio-light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/omakase.css">
+<script src="../../js/omakase.js"></script>
+<script src="../theme.js"></script>
+<title>Sidebar</title>
+<style>body { margin: 0 } .demo { padding: 0px; min-block-size: 100vh } </style></head>
+<body>
+<div class="om-app demo om-workspace" data-density="compact">
+<aside class="om-sidebar" style="min-block-size:600px"><div class="om-row om-brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 15 2v3L3 8.5zM3 10l17-4.9v3L3 13zM3 14.5l13-3.8v3l-10 3V21l-3 1z"></path></svg> Folio</div>
+<nav class="om-nav-host" aria-label="Workspace"><button class="om-nav-item" aria-current="page"><svg class="om-icon" style="width:17px;height:17px" aria-hidden="true" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect></svg>Overview<span class="om-meta"></span></button>
+<button class="om-nav-item"><svg class="om-icon" style="width:17px;height:17px" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>All projects<span class="om-meta">12</span></button>
+<button class="om-nav-item"><svg class="om-icon" style="width:17px;height:17px" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 5v11"></path><path d="M12 5v6"></path><path d="M18 5v14"></path></svg>Project board<span class="om-meta"></span></button>
+<div class="om-nav-group">Workflow</div>
+<div class="om-nav om-tree"><button class="om-nav-item"><span class="om-status" data-tone="blue" aria-hidden="true"></span>In progress<span class="om-meta">4</span></button>
+<button class="om-nav-item"><span class="om-status" data-tone="amber" aria-hidden="true"></span>In review<span class="om-meta">4</span></button>
+<button class="om-nav-item"><span class="om-status" data-tone="green" aria-hidden="true"></span>Approved<span class="om-meta">4</span></button>
+</div>
+<div class="om-nav-group">Project leads</div>
+<button class="om-nav-item"><span class="om-avatar" data-tone="purple" aria-hidden="true">MC</span>Maya Chen<span class="om-meta">4</span></button>
+<button class="om-nav-item"><span class="om-avatar" data-tone="blue" aria-hidden="true">JR</span>Jules Roy<span class="om-meta">3</span></button>
+<button class="om-nav-item"><span class="om-avatar" data-tone="amber" aria-hidden="true">AR</span>Anna Reed<span class="om-meta">3</span></button>
+<button class="om-nav-item"><span class="om-avatar" data-tone="green" aria-hidden="true">RS</span>Ravi Sen<span class="om-meta">2</span></button>
+<div class="om-nav-foot om-stack"><a class="om-nav-item" href="#"><svg class="om-icon" style="width:17px;height:17px" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>Public site</a><a class="om-nav-item" href="#"><svg class="om-icon" style="width:17px;height:17px" aria-hidden="true" viewBox="0 0 24 24"><path d="M11 17a4 4 0 0 1-8 0V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2Z"></path><path d="M16.7 13H19a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7"></path><path d="M 7 17h.01"></path><path d="m11 8 2.3-2.3a2.4 2.4 0 0 1 3.404.004L18.6 7.6a2.4 2.4 0 0 1 .026 3.434L9.9 19.8"></path></svg>Design catalogue</a></div>
+</nav>
+</aside>
+</div>
+<script>
+document.querySelector('nav').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) document.querySelectorAll('.om-nav-item').forEach((x) => (x === b ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')));
+});</script>
+</body>
+</html>

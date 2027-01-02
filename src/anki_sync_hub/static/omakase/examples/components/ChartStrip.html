@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-theme="studio-light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/omakase.css">
+<script src="../../js/omakase.js"></script>
+<script src="../theme.js"></script>
+<title>Chart Strip</title>
+<style>body { margin: 0 } .demo { padding: 24px; min-block-size: 100vh } </style></head>
+<body>
+<div class="om-app demo" data-density="compact">
+<article class="om-card" style="padding:20px;max-inline-size:34rem;margin-inline:auto">
+<div style="margin-block-end:20px"><h2 class="om-heading">Project status</h2><p class="om-meta" id="sub"></p></div>
+<div id="chart"></div>
+</article>
+<div class="om-between" style="max-inline-size:34rem;margin:14px auto 0"><span class="om-meta">Try it with more projects</span><div class="om-tabs om-segmented" role="group" aria-label="How many projects"><button class="om-tab" type="button" aria-pressed="true" data-n="12">12</button><button class="om-tab" type="button" aria-pressed="false" data-n="30">30</button><button class="om-tab" type="button" aria-pressed="false" data-n="140">140</button></div></div>
+</div>
+<script>
+const STATES = [{ label: 'In progress', tone: 'blue' }, { label: 'In review', tone: 'amber' }, { label: 'Approved', tone: 'green' }];
+const PEOPLE = [['Maya', 'MC', 'purple'], ['Jules', 'JR', 'blue'], ['Anna', 'AR', 'amber'], ['Ravi', 'RS', 'green']];
+const LOAD = { 12: [[1, 2, 1], [1, 1, 1], [1, 1, 1], [1, 0, 1]], 30: [[4, 3, 2], [3, 3, 2], [3, 2, 2], [3, 1, 2]], 140: [[17, 14, 11], [16, 11, 11], [14, 9, 10], [13, 8, 6]] };
+const NAMES = [["Form & Field", "Alder Press", "Arc Office", "Tide", "Bramble", "Salt Row", "Kite Lab", "Marlow", "Pinecrest", "Ember", "Halden", "Osier", "Wren & Co"], ["Meridian", "Northline", "Quiet Hours", "Pilot", "Cobalt", "Finch", "Sundial", "Atrium", "Loam"], ["Orbit Studio", "Noon", "Fold", "Luna House", "Vesper", "Juniper", "Basalt", "Harbour"]];
+const sum = (l) => l.reduce((a, b) => a + b, 0), all = (n, s) => sum(LOAD[n].map((l) => l[s]));
+const named = (n) => { const at = [0, 0, 0]; return LOAD[n].map((l) => l.map((c, s) => (n > 30 ? undefined : NAMES[s].slice(at[s], (at[s] += c))))); };
+
+const make = (n) => ({ parts: STATES.map((s, i) => ({ ...s, value: all(n, i) })) });
+const chart = Omakase.chart(document.getElementById('chart'), 'strip', make(12));
+const say = (n) => { document.getElementById('sub').textContent = ['All ' + n + ' projects', chart.note].filter(Boolean).join('. ').replace(/\.\. /g, '. '); };
+say(12);
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[aria-pressed]');
+  if (b && b.parentElement.matches('[role=group]')) [...b.parentElement.children].forEach((x) => x.setAttribute('aria-pressed', x === b));
+});
+document.addEventListener('click', (e) => { const n = e.target.dataset?.n; if (n) { chart.update(make(Number(n))); say(Number(n)); } });</script>
+</body>
+</html>

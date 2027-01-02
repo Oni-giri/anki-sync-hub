@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" data-theme="studio-light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/omakase.css">
+<script src="../../js/omakase.js"></script>
+<script src="../theme.js"></script>
+<title>Composer</title>
+<style>body { margin: 0 } .demo { padding: 24px; min-block-size: 100vh } </style></head>
+<body>
+<div class="om-app demo" data-density="compact">
+<div class="om-chat-frame" style="display:block;block-size:auto;max-inline-size:44rem;margin-inline:auto;"><form class="om-composer"><textarea rows="1" aria-label="Message Folio" placeholder="Reply to Folio" aria-autocomplete="list"></textarea><div class="om-composer-row"><button type="button" class="om-btn om-ghost om-icon-btn" data-menu="true" aria-label="Add a project or file" data-tip="Add a project or file" aria-expanded="false"><svg class="om-icon" aria-hidden="true" viewBox="0 0 24 24" style="width: 18px; height: 18px;"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button><select class="om-input" aria-label="How Folio answers"><option>Quick answer</option><option>Thorough answer</option></select><button type="submit" class="om-btn om-primary om-icon-btn om-send" aria-label="Send" disabled=""><svg class="om-icon" aria-hidden="true" viewBox="0 0 24 24" style="width: 18px; height: 18px;"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></button></div></form><div style="block-size:20px"></div><form class="om-composer"><div class="om-composer-chips"><span class="om-chip"><svg class="om-icon" style="width:14px;height:14px" viewBox="0 0 24 24" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path></svg>Meridian<button type="button" aria-label="Remove Meridian"><svg class="om-icon" style="width:13px;height:13px" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></span></div><textarea rows="1" aria-label="Message Folio" placeholder="Reply to Folio" aria-autocomplete="list">Is the second round far enough along to show them?</textarea><div class="om-composer-row"><button type="button" class="om-btn om-ghost om-icon-btn" data-menu="true" aria-label="Add a project or file" data-tip="Add a project or file" aria-expanded="false"><svg class="om-icon" aria-hidden="true" viewBox="0 0 24 24" style="width: 18px; height: 18px;"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg></button><select class="om-input" aria-label="How Folio answers"><option>Quick answer</option><option>Thorough answer</option></select><button type="submit" class="om-btn om-primary om-icon-btn om-send" aria-label="Send"><svg class="om-icon" aria-hidden="true" viewBox="0 0 24 24" style="width: 18px; height: 18px;"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></button></div></form></div>
+</div>
+<script>
+document.querySelectorAll('.om-composer').forEach((box) => {
+  const text = box.querySelector('textarea'), send = box.querySelector('.om-send');
+  text.addEventListener('input', () => { send.disabled = !text.value.trim(); });
+  box.addEventListener('submit', (e) => e.preventDefault());
+});</script>
+</body>
+</html>

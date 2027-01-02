@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" data-theme="studio-light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/omakase.css">
+<script src="../../js/omakase.js"></script>
+<script src="../theme.js"></script>
+<title>Field</title>
+<style>body { margin: 0 } .demo { padding: 24px; min-block-size: 100vh } .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px 24px }</style></head>
+<body>
+<div class="om-app demo" data-density="compact">
+<div class="grid">
+<label class="om-field"><span class="om-label">Project name</span><input class="om-input" placeholder="e.g. Meridian"></label>
+<label class="om-field"><span class="om-label">Deliverable</span><input class="om-input" value="Brand guidelines"><span class="om-hint">Clients see this name.</span></label>
+<label class="om-field"><span class="om-label">Project name</span><input class="om-input" placeholder="e.g. Meridian" aria-invalid="true" aria-describedby="e"><span class="om-error" id="e">Enter a project name.</span></label>
+<label class="om-field"><span class="om-label">Status</span><select class="om-input"><option>In progress</option><option>In review</option><option>Approved</option></select></label>
+<label class="om-field"><span class="om-label">Frequency</span><select class="om-input" disabled><option>Daily digest</option></select></label>
+<label class="om-field"><span class="om-label">Notes</span><textarea class="om-input" placeholder="Anything the next person should know"></textarea></label></div>
+</div>
+
+</body>
+</html>

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "anki-sync-hub"
-version = "0.1.13"
+version = "0.1.14"
 description = "Browser and MCP control plane for Anki's official sync server"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -31,6 +31,15 @@ anki-sync-hub = "anki_sync_hub.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/anki_sync_hub"]
+# For people and agents who change the UI. The app itself only needs the CSS, fonts, and script.
+exclude = [
+  "src/anki_sync_hub/static/omakase/docs",
+  "src/anki_sync_hub/static/omakase/examples",
+  "src/anki_sync_hub/static/omakase/scripts",
+  "src/anki_sync_hub/static/omakase/tokens",
+  "src/anki_sync_hub/static/omakase/AGENTS.md",
+  "src/anki_sync_hub/static/omakase/CHANGELOG.md",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

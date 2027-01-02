@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-theme="studio-light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/omakase.css">
+<script src="../../js/omakase.js"></script>
+<script src="../theme.js"></script>
+<title>Styles</title>
+<style>body { margin: 0 } .demo { padding: 24px; min-block-size: 100vh } .demo { padding: 0; background: var(--om-line) } .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1px } .grid > section { display: grid; gap: 18px; align-content: start; padding: 24px 20px } .grid .om-legend { display: none }</style></head>
+<body>
+<div class="om-app demo" data-density="compact">
+<div class="grid"><section class="om-app" data-theme="studio-light" data-density="compact" aria-label="Studio light">
+<div class="om-between"><h2 class="om-heading">Studio</h2><span class="om-badge" data-tone="green">Approved</span></div>
+<div class="om-row"><button class="om-btn om-primary" type="button"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>New project</button><button class="om-btn" type="button">Cancel</button></div>
+<div data-c="load"></div></section><section class="om-app" data-theme="signal-light" data-density="compact" aria-label="Signal light">
+<div class="om-between"><h2 class="om-heading">Signal</h2><span class="om-badge" data-tone="green">Approved</span></div>
+<div class="om-row"><button class="om-btn om-primary" type="button"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>New project</button><button class="om-btn" type="button">Cancel</button></div>
+<div data-c="load"></div></section><section class="om-app" data-theme="grove-light" data-density="compact" aria-label="Grove light">
+<div class="om-between"><h2 class="om-heading">Grove</h2><span class="om-badge" data-tone="green">Approved</span></div>
+<div class="om-row"><button class="om-btn om-primary" type="button"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>New project</button><button class="om-btn" type="button">Cancel</button></div>
+<div data-c="load"></div></section><section class="om-app" data-theme="atlas-light" data-density="compact" aria-label="Atlas light">
+<div class="om-between"><h2 class="om-heading">Atlas</h2><span class="om-badge" data-tone="green">Approved</span></div>
+<div class="om-row"><button class="om-btn om-primary" type="button"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>New project</button><button class="om-btn" type="button">Cancel</button></div>
+<div data-c="load"></div></section><section class="om-app" data-theme="studio-dark" data-density="compact" aria-label="Studio dark">
+<div class="om-between"><h2 class="om-heading">Studio</h2><span class="om-badge" data-tone="green">Approved</span></div>
+<div class="om-row"><button class="om-btn om-primary" type="button"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>New project</button><button class="om-btn" type="button">Cancel</button></div>
+<div data-c="load"></div></section><section class="om-app" data-theme="signal-dark" data-density="compact" aria-label="Signal dark">
+<div class="om-between"><h2 class="om-heading">Signal</h2><span class="om-badge" data-tone="green">Approved</span></div>
+<div class="om-row"><button class="om-btn om-primary" type="button"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>New project</button><button class="om-btn" type="button">Cancel</button></div>
+<div data-c="load"></div></section><section class="om-app" data-theme="grove-dark" data-density="compact" aria-label="Grove dark">
+<div class="om-between"><h2 class="om-heading">Grove</h2><span class="om-badge" data-tone="green">Approved</span></div>
+<div class="om-row"><button class="om-btn om-primary" type="button"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>New project</button><button class="om-btn" type="button">Cancel</button></div>
+<div data-c="load"></div></section><section class="om-app" data-theme="atlas-dark" data-density="compact" aria-label="Atlas dark">
+<div class="om-between"><h2 class="om-heading">Atlas</h2><span class="om-badge" data-tone="green">Approved</span></div>
+<div class="om-row"><button class="om-btn om-primary" type="button"><svg class="om-icon" style="width:16px;height:16px" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>New project</button><button class="om-btn" type="button">Cancel</button></div>
+<div data-c="load"></div></section></div>
+</div>
+<script>
+const rows = [{ name: 'Maya', initials: 'MC', tone: 'purple', parts: [1, 2], total: 4 }, { name: 'Jules', initials: 'JR', tone: 'blue', parts: [1, 1], total: 3 }];
+const states = [{ label: 'In progress', tone: 'blue' }, { label: 'In review', tone: 'amber' }];
+document.querySelectorAll('[data-c]').forEach((el) => Omakase.chart(el, 'load', { states, rows }));</script>
+</body>
+</html>

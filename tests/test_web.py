@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -192,6 +193,33 @@ def test_original_icon_is_served_as_svg(tmp_path: Path) -> None:
     assert icon.status_code == 200
     assert icon.headers["content-type"].startswith("image/svg+xml")
     assert "Anki Sync Hub" in icon.text
+
+
+def test_page_works_under_its_own_security_policy_and_is_never_stale(tmp_path: Path) -> None:
+    settings = Settings(
+        data_dir=tmp_path,
+        listen_host="127.0.0.1",
+        listen_port=8080,
+        sync_internal_url="http://127.0.0.1:9",
+        session_ttl_seconds=3600,
+        cookie_secure=False,
+    )
+    app = create_app(settings)
+
+    with TestClient(app) as client:
+        page = client.get("/")
+        assets = re.findall(r'(?:src|href)="(/assets/[^"]+)"', page.text)
+        responses = {asset: client.get(asset) for asset in assets}
+
+    # The policy has no 'unsafe-inline', so an inline script or style would silently do nothing.
+    assert "unsafe-inline" not in page.headers["content-security-policy"]
+    assert not re.search(r"<script(?![^>]*\bsrc=)|<style|\sstyle=|\son\w+=", page.text)
+
+    assert "/assets/omakase/css/omakase.css" in assets
+    assert {asset: r.status_code for asset, r in responses.items()} == dict.fromkeys(assets, 200)
+    # A cached script from the previous version must not run on the new page.
+    assert page.headers["cache-control"] == "no-cache"
+    assert {r.headers["cache-control"] for r in responses.values()} == {"no-cache"}
 
 
 def test_origin_normalization_and_api_404_and_validation(tmp_path: Path) -> None:

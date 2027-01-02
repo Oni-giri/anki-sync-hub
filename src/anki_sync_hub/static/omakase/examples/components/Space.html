@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" data-theme="studio-light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../../css/omakase.css">
+<script src="../../js/omakase.js"></script>
+<script src="../theme.js"></script>
+<title>Space</title>
+<style>body { margin: 0 } .demo { padding: 24px; min-block-size: 100vh } .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center } @media (max-width: 640px) { .cols { grid-template-columns: minmax(0, 1fr) } } figure { margin: 0; display: grid; gap: 14px } .pane { border: var(--om-rule); border-radius: var(--om-radius-lg); overflow: hidden } .bar { padding: 14px var(--om-gutter); border-block-end: var(--om-rule) } .in { padding: var(--om-gutter); background: var(--om-active-bg) } .box { border: var(--om-rule); border-radius: var(--om-radius-lg); padding: var(--om-pad); background: var(--om-waiting-bg) } .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--om-gap); background: var(--om-done-bg) } .cell { display: grid; place-items: center; block-size: 84px; background: var(--om-surface) } figcaption { display: grid; gap: 4px } figcaption > span { display: flex; align-items: center; gap: 8px } .k { flex: none; inline-size: 12px; block-size: 12px; border-radius: var(--om-radius-xs); box-shadow: 0 0 0 1px var(--om-edge) } .lines { display: grid; gap: 24px } .lines > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 20px; align-items: center } .lines p { display: grid; gap: 2px } .lines .om-btn { justify-self: start } .rule { block-size: 1px; background: var(--om-line) }</style></head>
+<body>
+<div class="om-app demo" data-density="compact">
+<div class="cols">
+<figure><div class="pane"><div class="bar om-label">A pane</div><div class="in"><div class="box"><div class="pair"><span class="cell om-meta">One</span><span class="cell om-meta">Two</span></div></div></div></div>
+<figcaption class="om-meta"><span><i class="k" style="background:var(--om-active-bg)"></i>om-gutter: from the edge of a pane</span><span><i class="k" style="background:var(--om-waiting-bg)"></i>om-pad: from the edge of a box</span><span><i class="k" style="background:var(--om-done-bg)"></i>om-gap: between neighbours</span></figcaption></figure>
+<div class="lines"><div><span class="rule"></span><p><b class="om-label">om-line separates</b><span class="om-meta">Nothing happens if you press it</span></p></div><div><button class="om-btn" type="button">Open</button><p><b class="om-label">om-edge can be pressed</b><span class="om-meta">Buttons, and cards that open something</span></p></div><div><input class="om-input" aria-label="Name" placeholder="Name"><p><b class="om-label">om-field-line can be typed in</b><span class="om-meta">Fields, and nothing else</span></p></div></div>
+</div>
+</div>
+
+</body>
+</html>
