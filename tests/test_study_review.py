@@ -40,14 +40,19 @@ class App:
     def get(self, path: str, **params) -> dict:
         response = self.client.get(f"/internal/study/accounts/{ALICE}/{path}", params=params)
         assert response.status_code == 200, response.text
-        return response.json()
+        return self._steady(response.json())
 
     def post(self, path: str, body: dict | None = None, status: int = 200, **params) -> dict:
         response = self.client.post(
             f"/internal/study/accounts/{ALICE}/{path}", json=body, params=params
         )
         assert response.status_code == status, response.text
-        return response.json()
+        return self._steady(response.json())
+
+    @staticmethod
+    def _steady(answer: dict) -> dict:
+        """Without the download of images, which ends whenever it likes."""
+        return {name: value for name, value in answer.items() if name != "gettingMedia"}
 
     def request(self, turn: dict, rating: int, taken: int = 4200) -> dict:
         self.sent += 1
@@ -612,6 +617,17 @@ def test_a_late_repeat_does_not_disturb_another_deck(hub: Hub, app) -> None:
     other = study_app.get("next", deck=b)
     assert study_app.post("answers", request, deck=a) == second
     study_app.answer(other, 4, deck=b)
+
+
+def test_a_repeat_gets_the_same_card_and_the_state_of_now(hub: Hub, app) -> None:
+    hub.phone(notes=3)
+    study_app = app()
+    request = study_app.request(study_app.get("next"), 3)
+    first = study_app.post("answers", request)
+    assert (first["undo"]["answerId"], first["unsent"]) == (request["answerId"], 1)
+    study_app.post("sync")
+    repeat = study_app.post("answers", request)
+    assert (repeat["card"], repeat["undo"], repeat["unsent"]) == (first["card"], None, 0)
 
 
 def test_an_unknown_deck_changes_nothing(hub: Hub, app) -> None:
