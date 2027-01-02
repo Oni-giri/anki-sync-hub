@@ -110,6 +110,10 @@ def cards_waiting(session: StudySession, deck_id: int | None) -> dict[str, int] 
 
 def next_card(session: StudySession, deck_id: int | None) -> dict[str, object]:
     """Hand out the next card of one deck, or of all decks in order."""
+    return _next(session, deck_id) | _since(session)
+
+
+def _next(session: StudySession, deck_id: int | None) -> dict[str, object]:
     collection = session.collection
     node = _deck_node(session, deck_id)
     session.handed = None
@@ -134,6 +138,10 @@ def next_card(session: StudySession, deck_id: int | None) -> dict[str, object]:
 
 def current_card(session: StudySession, deck_id: int | None) -> dict[str, object]:
     """Hand out the card that the user should be looking at."""
+    return _current(session, deck_id) | _since(session)
+
+
+def _current(session: StudySession, deck_id: int | None) -> dict[str, object]:
     handed = session.handed
     # Another client can have changed it, and another tab can have asked for another deck.
     if handed is not None and session.collection.db.scalar(
@@ -142,7 +150,7 @@ def current_card(session: StudySession, deck_id: int | None) -> dict[str, object
         handed.modified,
     ):
         return _hand_out_again(session, deck_id, handed.card_id)
-    return next_card(session, deck_id)
+    return _next(session, deck_id)
 
 
 def _times_answered(session: StudySession, card: Card) -> int:
@@ -166,7 +174,7 @@ def answer(
     """Save an answer and hand out the next card."""
     if answer_id in session.responses:
         # The first response got lost on its way.
-        return session.responses[answer_id] | sync_state(session)
+        return session.responses[answer_id] | _since(session)
     # An unknown deck must be refused before anything changes.
     _deck_node(session, deck_id)
     collection, handed = session.collection, session.handed
@@ -195,11 +203,10 @@ def answer(
     collection.sched.answer_card(build_answer(collection, card, states, rating, taken))
     session.steps.append(UndoStep(answer_id, card_id, rating))
     session.undone = None
-    response = next_card(session, deck_id)
-    session.responses[answer_id] = response
+    turn = session.responses[answer_id] = _next(session, deck_id)
     if len(session.responses) > KEPT_RESPONSES:
         session.responses.popitem(last=False)
-    return response
+    return turn | _since(session)
 
 
 def undo(session: StudySession, deck_id: int | None, answer_id: str | None) -> dict[str, object]:
@@ -224,7 +231,7 @@ def undo(session: StudySession, deck_id: int | None, answer_id: str | None) -> d
         if step.card_id:
             break
     session.undone = step
-    return _hand_out_again(session, deck_id, step.card_id)
+    return _hand_out_again(session, deck_id, step.card_id) | _since(session)
 
 
 def _last_answer(session: StudySession) -> UndoStep | None:
@@ -272,15 +279,20 @@ def deck_counts(session: StudySession, deck_id: int | None, node) -> dict[str, i
 
 
 def _shape(session: StudySession, deck_id: int | None, state: str) -> dict[str, object]:
-    last = _last_answer(session)
     return {
         "state": state,
         # For the end of the review. The clock of the browser can be wrong.
         "now": int(time.time() * 1000),
         "dayStart": (session.collection.sched.day_cutoff - 86400) * 1000,
         "counts": deck_counts(session, deck_id, _deck_node(session, deck_id)),
-        "undo": {"rating": last.rating, "answerId": last.answer_id} if last else None,
-    } | sync_state(session)
+    }
+
+
+def _since(session: StudySession) -> dict[str, object]:
+    """What can change after an answer, so that a repeated request must not get the old state."""
+    last = _last_answer(session)
+    undo = {"rating": last.rating, "answerId": last.answer_id} if last else None
+    return {"undo": undo} | sync_state(session)
 
 
 def sync_state(session: StudySession) -> dict[str, object]:

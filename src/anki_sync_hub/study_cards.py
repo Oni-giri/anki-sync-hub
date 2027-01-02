@@ -29,6 +29,8 @@ LIST_LENGTH = 160
 _INLINE = frozenset({"b", "strong", "i", "em", "u", "sub", "sup", "ruby", "rt", "rp"})
 _LISTS = frozenset({"ul", "ol", "li"})
 _BLOCKS = frozenset({"div", "p"})
+# Every line opens and closes them all again, so tags without an end would multiply.
+_MOST_OPEN = 32
 _PLAY = re.compile(r"\[anki:play:([qa]):(\d+)\]")
 _TYPED = re.compile(r"\[\[type:(.+?)\]\]", re.DOTALL)
 # The same sounds, as they are written in a field.
@@ -79,13 +81,14 @@ class _SideParser(HTMLParser):
         elif tag == "hr" and values.get("id") == "answer" and self.answer_at is None:
             self._end_line()
             self.answer_at = len(self.lines)
+        elif tag in _BLOCKS and not self._in_list():
+            self._end_line()
         elif tag in _BLOCKS:
-            if not self._in_list():
-                self._end_line()
+            self._start(tag, f"<{tag}>")
         elif tag in _LISTS:
             if not self._in_list():
                 self._end_line()
-            if tag == "li" and self._open and self._open[-1][0] == "li":
+            if tag == "li" and self._in_list() == "li":
                 self.handle_endtag("li")
             self._start(tag, f"<{tag}>")
         elif tag in _INLINE:
@@ -98,9 +101,8 @@ class _SideParser(HTMLParser):
             raise _Unusual
 
     def handle_endtag(self, tag: str) -> None:
-        if tag in _BLOCKS:
-            if not self._in_list():
-                self._end_line()
+        if tag in _BLOCKS and not self._in_list():
+            self._end_line()
             return
         if all(name != tag for name, _start in self._open):
             return
@@ -122,14 +124,19 @@ class _SideParser(HTMLParser):
         self._end_line()
         return self.lines
 
-    def _in_list(self) -> bool:
-        return any(name in _LISTS for name, _start in self._open)
+    def _in_list(self) -> str | None:
+        """The innermost open tag of a list."""
+        return next((name for name, _start in reversed(self._open) if name in _LISTS), None)
 
     def _start(self, name: str, start: str) -> None:
+        if len(self._open) == _MOST_OPEN:
+            raise _Unusual
         self._open.append((name, start))
         self._html.append(start)
 
     def _image(self, source: str) -> None:
+        # Browsers leave these out of an address.
+        source = re.sub(r"[\t\r\n]", "", source).strip()
         if re.match(r"(?:[a-z][a-z0-9+.-]*:|//)", source, re.IGNORECASE):
             # Only a frame keeps such an image, and the page's policy decides there.
             raise _Unusual
@@ -247,7 +254,11 @@ def _plain(card: Card, notetype: NotetypeDict, media_url: str) -> dict[str, obje
 
 def _split_cloze(card: Card, lines: list[_Line], media_url: str) -> tuple[list[_Line], list[_Line]]:
     """Tell the sentence from Anki's "Back Extra" field below it."""
-    extra = _parse(_PLAYABLE.sub("", card.note().fields[-1]), media_url).lines
+    try:
+        extra = _parse(_PLAYABLE.sub("", card.note().fields[-1]), media_url).lines
+    except _Unusual:
+        # So it is not on the card, or the card would be unusual too.
+        return lines, []
     if extra and len(extra) < len(lines) and lines[-len(extra) :] == extra:
         return lines[: -len(extra)], lines[-len(extra) :]
     return lines, []
@@ -267,9 +278,10 @@ def _expected(card: Card, typed: str) -> str:
     note = card.note()
     if name not in note:
         return ""
+    answer = _PLAYABLE.sub("", note[name]).strip()
     if "cloze" in filters:
-        return html.escape(card.col.extract_cloze_for_typing(note[name], card.ord + 1))
-    return note[name]
+        return html.escape(card.col.extract_cloze_for_typing(answer, card.ord + 1))
+    return answer
 
 
 def _framed(card: Card, notetype: NotetypeDict) -> dict[str, object]:

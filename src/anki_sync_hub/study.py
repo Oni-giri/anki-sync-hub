@@ -182,6 +182,7 @@ class StudySession:
             status = self.collection.media_sync_status()
         except anki_errors.AnkiException as error:
             # It says so only once. The next sync goes on from there.
+            self.media_started = float("-inf")
             LOGGER.warning(
                 "Media sync failed for account %d: %s", self.account_id, type(error).__name__
             )

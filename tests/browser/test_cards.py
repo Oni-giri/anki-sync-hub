@@ -147,3 +147,60 @@ def test_sounds_keys_and_height_work_from_inside_the_frame(site, hub) -> None:
     until(page, "document.querySelector('.card').scrollHeight > 900")
     frame.locator("#qa").click(position={"x": 5, "y": 5})
     expect(page.get_by_role("button", name=re.compile("^Good"))).to_be_focused()
+
+
+def _nosy(phone: Collection) -> None:
+    """A card that asks the hub for things, and one that hides the page's methods from the app."""
+    api = "/api/study/accounts/1"
+    notetype = phone.models.copy(phone.models.by_name("Basic"))
+    notetype["name"] = "Nosy"
+    notetype["css"] = f"@import url({api}/today); body {{ background: url({api}/next) }}"
+    phone.models.update_dict(notetype)
+    square = b'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>'
+    phone.media.write_data("square.svg", square)
+    note = phone.new_note(phone.models.by_name("Nosy"))
+    names = ("addEventListener", "dispatchEvent", "querySelectorAll", "documentElement", "fonts")
+    note["Front"] = (
+        f'<img src="{api}/next?deck=1"><img src="/api/status"><video src="{api}/today"></video>'
+        f'<link rel="stylesheet" href="{api}/progress"><object data="{api}/today"></object>'
+        f'<svg><image href="{api}/next" width="9" height="9"/></svg><iframe src="{api}/next">'
+        + "</iframe>"
+        + "".join(f'<img name="{name}"><form name="{name}"></form>' for name in names)
+        + '<a id="ping" href="#x" ping="/api/logout">one</a>'
+        + f'<a id="link" href="{api}/next">two</a>'
+        + f'<svg><a id="svg" xlink:href="{api}/next"><text y="20">three</text></a></svg>'
+        + '<img id="square" src="square.svg">'
+    )
+    phone.add_note(note, 1)
+
+
+def test_a_card_reaches_nothing_but_its_files(site, hub) -> None:
+    _get_media(hub, hub.phone(prepare=_nosy))
+    # Chromium also reports the requests that it blocks, but those have no answer.
+    page, answered = site.page(), []
+    page.on("response", lambda answer: answered.append(answer.url))
+    page.goto(f"{site.address}/study/review")
+    frame = page.frame_locator("iframe")
+    expect(frame.locator("#square")).to_be_visible()
+    for link in ("#ping", "#link", "#svg"):
+        frame.locator(link).click(force=True)
+    page.wait_for_timeout(300)
+    calls = [url.split("/api/")[1] for url in answered if "/api/" in url]
+    assert "study/accounts/1/media/square.svg" in calls
+    for asked in ("status", "logout", "study/accounts/1/next?deck=1", "study/accounts/1/progress"):
+        assert asked not in calls
+    assert calls.count("study/accounts/1/next") == 1
+    # The review goes on as if nothing had happened.
+    page.keyboard.press("Space")
+    expect(page.get_by_role("button", name=re.compile("^Good"))).to_be_focused()
+
+
+def test_links_are_gone_before_the_card_is_drawn(site, hub) -> None:
+    hub.phone(prepare=_nosy)
+    page = site.page()
+    page.goto(f"{site.address}/study/review")
+    expect(page.frame_locator("iframe").locator("#square")).to_be_attached()
+    written = page.locator("iframe").get_attribute("srcdoc")
+    assert "three" in written
+    for gone in ("ping=", "xlink:href", 'name="fonts"', "<a href", 'href="#x"'):
+        assert gone not in written
