@@ -169,6 +169,20 @@ class StudyNoteEdit(StudyModel):
     )
 
 
+class StudyNewNote(StudyModel):
+    """Plain text. The example goes on a line of its own, below the back."""
+
+    front: str = Field(max_length=100_000, pattern=r"\S")
+    back: str = Field(max_length=100_000, pattern=r"\S")
+    example: str = Field(default="", max_length=100_000)
+    both: bool = Field(default=False, description="Ask it both ways, which makes two cards.")
+
+
+class StudyAdd(StudyNewNote):
+    add_id: str = Field(min_length=1, max_length=64, description="The same for a repeated request.")
+    deck_id: int = Field(gt=0)
+
+
 class StudySeen(StudyModel):
     """Losses that the app has shown to the user."""
 

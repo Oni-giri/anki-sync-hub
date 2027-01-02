@@ -6,9 +6,9 @@ import { Icon } from "./parts.js";
 // Longer answers are hard to remember.
 const LONG = 110;
 
-export function LongAnswer({ text }) {
+export function LongAnswer({ text, advice = "Try one fact." }) {
   return text.trim().length > LONG && html`
-    <p class="ak-hint" data-tone="amber"><${Icon} name="circle-alert" />Long answers are hard to remember. Try one fact.</p>
+    <p class="ak-hint" data-tone="amber"><${Icon} name="circle-alert" />Long answers are hard to remember. ${advice}</p>
   `;
 }
 

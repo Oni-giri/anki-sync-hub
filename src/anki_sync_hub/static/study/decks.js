@@ -247,7 +247,8 @@ function Deck({ hub, load, opened, onChange }) {
       `}
       ${deck.cards > 0
         ? html`<${Cards} hub=${hub} deck=${deck} />`
-        : html`<${Empty} icon="layers" title="This deck is empty" />`}
+        : html`<${Empty} icon="layers" title="This deck is empty"
+            action=${deck.newPerDay !== null && html`<${Link} class="om-btn" to=${`/study/add?deck=${deck.id}`}>Add a card</${Link}>`} />`}
     </section>
   `;
 }

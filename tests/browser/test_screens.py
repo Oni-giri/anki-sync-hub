@@ -11,6 +11,7 @@ SCREENS = {
     "today": ("/study", "84 cards today"),
     "review": ("/study/review", "Show answer"),
     "decks": ("/study/decks", "1 card"),
+    "add": ("/study/add", "Add a card"),
 }
 
 # What is wider than the page, and what can't be hit with a finger.
