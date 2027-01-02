@@ -23,12 +23,7 @@ from anki.collection import Collection
 from anki.sync import SyncAuth
 
 from .db import Database
-from .replica import (
-    NORMAL_SYNC_STATES,
-    SYNCED_TABLES,
-    has_unsent_changes,
-    wait_for_new_timestamp,
-)
+from .replica import NORMAL_SYNC_STATES, has_unsent_changes, wait_for_new_timestamp
 
 LOGGER = logging.getLogger(__name__)
 
@@ -40,8 +35,6 @@ TICK_SECONDS = 5
 # Anki's engine looks up the time zone at most once a second in each thread. A collection that is
 # opened sooner after a change would still use the old one.
 TIMEZONE_CACHE_SECONDS = 1.1
-# Anki marks some of its settings as unsent after every full download.
-DATA_TABLES = tuple(table for table in SYNCED_TABLES if table != "config")
 
 
 class StudyNotFound(RuntimeError):
@@ -66,14 +59,21 @@ class StudySession:
         self.collection: Collection | None = None
         # Answers the server does not have yet.
         self.unsent = 0
-        # The same for any other change. It is sent at once, so this is only true if that failed.
-        self.changed = False
-        # Left by an earlier run. Whether it has unsent changes is not known until it is opened.
+        # This file exists while any other change waits to be sent. The collection can't tell after
+        # a restart, because an answer changes cards and decks too.
+        self.change_marker = path.with_name("unsent-change")
+        # Left by an earlier run. Its unsent answers are not counted until it is opened.
         self.recover = False
         self.failed = False
         self.server_is_empty = False
+        # The server has another collection now, so nothing from this copy can be sent.
+        self.needs_download = False
         self.synced_at: int | None = None
         self.used = self.attempted = self.synced = float("-inf")
+
+    @property
+    def changed(self) -> bool:
+        return self.change_marker.exists()
 
     @property
     def pending(self) -> bool:
@@ -234,8 +234,10 @@ class StudyService:
             if session.server_is_empty:
                 # Only a full upload could send it.
                 raise StudyConflict("This account has no cards yet. Sync from Anki first.")
+            if session.needs_download:
+                raise StudyConflict("Another client replaced the collection. Nothing was changed.")
             result = operation(session.collection)
-            session.changed = True
+            session.change_marker.touch()
             if not session.failed:
                 self._sync(session, host_key)
             return result
@@ -293,9 +295,7 @@ class StudyService:
             session.attempted = self._clock()
             session.failed = True
             raise StudyUnavailable("The study copy of this collection can't be opened.") from error
-        if session.recover:
-            session.changed = has_unsent_changes(session.collection, DATA_TABLES)
-            session.recover = False
+        session.recover = False
         if self._sync(session, host_key) == "failed" and session.never_synced():
             # Without a first download there is nothing to study, and the empty copy would look
             # like an account without cards.
@@ -312,6 +312,8 @@ class StudyService:
         auth = SyncAuth(hkey=host_key, endpoint=self.sync_endpoint)
         try:
             result = self._exchange(session, auth)
+            if result != "failed":
+                session.change_marker.unlink(missing_ok=True)
         except (anki_errors.AnkiException, OSError) as error:
             LOGGER.warning(
                 "Study sync failed for account %d: %s", session.account_id, type(error).__name__
@@ -325,7 +327,6 @@ class StudyService:
             raise StudyUnavailable("The study copy of this collection can't be opened.")
         session.failed = result == "failed"
         if not session.failed:
-            session.changed = False
             session.synced_at = int(time.time())
             session.synced = self._clock()
             wait_for_new_timestamp(session.collection)
@@ -335,6 +336,7 @@ class StudyService:
     def _exchange(self, session: StudySession, auth: SyncAuth) -> str:
         collection = session.collection
         required = collection.sync_collection(auth, sync_media=False).required
+        session.needs_download = False
         # An account that was never used has nothing in it, and gets nothing from here.
         session.server_is_empty = required in NORMAL_SYNC_STATES and session.never_synced()
         if session.server_is_empty:
@@ -353,6 +355,7 @@ class StudyService:
             # The server has no collection. Only Anki itself may give it one.
             session.server_is_empty = True
             return "failed" if session.pending else "synced"
+        session.needs_download = True
         if session.pending:
             # A download would drop it. It stays here until it can be replayed.
             LOGGER.warning(
@@ -362,6 +365,7 @@ class StudyService:
             )
             return "failed"
         self._download(session, auth)
+        session.needs_download = False
         return "replaced"
 
     def _download(self, session: StudySession, auth: SyncAuth) -> None:

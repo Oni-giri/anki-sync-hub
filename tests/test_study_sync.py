@@ -511,6 +511,57 @@ def test_full_sync_does_not_drop_a_change_that_was_not_sent(hub: Hub) -> None:
         current.stop()
 
 
+def test_nothing_is_changed_while_a_full_sync_waits(hub: Hub) -> None:
+    phone = hub.phone(notes=2)
+    service = hub.service()
+    _study(service, 3)
+    hub.stop_server()
+    shutil.copytree(hub.path / "server", hub.path / "backup")
+    hub.start_server()
+    _replace_server_collection(phone, hub.path, keep_notes=True)
+
+    # The second time, the server can't be asked, but the copy is still known to be old.
+    for _ in range(2):
+        with pytest.raises(StudyConflict, match="Nothing was changed"):
+            service.change(ALICE, lambda collection: collection.decks.id("Never sent"))
+        with service.open(ALICE) as session:
+            assert session.collection.decks.id_for_name("Never sent") is None
+            assert (session.unsent, session.changed) == (1, False)
+        hub.stop_server()
+
+    # The owner restores a backup of the server, and everything can be sent again.
+    shutil.rmtree(hub.path / "server")
+    (hub.path / "backup").rename(hub.path / "server")
+    hub.start_server()
+    service.change(ALICE, lambda collection: collection.decks.id("Sent"))
+    [session] = service._all_sessions()
+    assert (session.unsent, session.changed, session.failed) == (0, False, False)
+
+
+def test_a_restart_knows_answers_from_other_changes(hub: Hub) -> None:
+    phone = hub.phone(notes=2)
+    service = hub.service()
+    _study(service, 3)
+    hub.stop_server()
+    for changed in (False, True):
+        if changed:
+            service.change(ALICE, lambda collection: collection.decks.id("Offline"))
+        service.stop()
+        service = hub.service()
+        service.start()
+        service.tick()
+        [session] = service._all_sessions()
+        assert (session.unsent, session.changed, session.failed) == (1, changed, True)
+
+    hub.start_server()
+    hub.time += 60
+    service.tick()
+    assert (session.unsent, session.changed, session.failed) == (0, False, False)
+    hub.sync(phone)
+    assert phone.decks.id_for_name("Offline")
+    assert len(_reviews(phone)) == 1
+
+
 def test_a_rejected_change_does_not_keep_today_from_pulling(hub: Hub) -> None:
     phone = hub.phone(notes=2)
     service = hub.service()
