@@ -10,7 +10,7 @@ import subprocess
 import sys
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -836,7 +836,9 @@ def test_simultaneous_requests_share_one_collection(hub: Hub) -> None:
 
 
 def _day_start(collection: Collection, zone: str) -> datetime:
-    return datetime.fromtimestamp(collection.sched.day_cutoff, ZoneInfo(zone))
+    # Anki uses the offset of this moment, also if the clock changes before the day starts.
+    offset = datetime.now(ZoneInfo(zone)).utcoffset()
+    return datetime.fromtimestamp(collection.sched.day_cutoff, timezone(offset))
 
 
 def test_day_starts_at_four_in_the_chosen_time_zone(hub: Hub) -> None:
