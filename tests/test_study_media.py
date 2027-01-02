@@ -152,6 +152,20 @@ def test_later_pulls_get_new_files(hub: Hub) -> None:
         assert (session.media_dir / "new.png").exists()
 
 
+def test_files_go_on_after_the_collection_was_closed(hub: Hub) -> None:
+    _phone(hub, a__png=PNG + b"one")
+    service = hub.service()
+    with service.open(ALICE) as session:
+        pass
+    # The first visit sets the time zone, which closes the collection in the middle of it.
+    service.set_timezone("Europe/Riga")
+    (session.media_dir / "a.png").unlink(missing_ok=True)
+    session.path.with_suffix(".media.db2").unlink(missing_ok=True)
+    with service.open(ALICE) as session:
+        _wait(session.collection)
+    assert (session.media_dir / "a.png").exists()
+
+
 def test_a_collection_stays_open_while_files_come(hub: Hub, monkeypatch) -> None:
     hub.phone(notes=1)
     service = hub.service()

@@ -19,7 +19,7 @@ from anki_sync_hub.security import hash_owner_password, new_session_token
 if os.environ.get("RUN_BROWSER_TESTS") != "1":
     collect_ignore_glob = ["*"]
 
-SIZES = {"desktop": (1280, 832), "phone": (390, 844)}
+SIZES = {"desktop": (1280, 832), "phone": (390, 844), "small": (320, 568)}
 
 
 class Service:
@@ -78,7 +78,7 @@ class Site:
         context = self.browser.new_context(
             viewport={"width": width, "height": height},
             color_scheme=theme,
-            has_touch=size == "phone",
+            has_touch=size != "desktop",
             timezone_id="Europe/Riga",
             locale="en-GB",
             **options,

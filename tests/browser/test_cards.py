@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-import json
+import re
+import time
 
 import pytest
 from anki.collection import Collection
 from browser_tools import until
+from playwright.sync_api import expect
 
 SVG = (
     b'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" onload="parent.ran(1)">'
@@ -50,76 +52,54 @@ def _hostile(phone: Collection) -> None:
 
 
 def _get_media(hub, phone: Collection, account_id: int = 1) -> None:
-    import time
-
     phone.sync_media(hub.auth(phone))
     while phone.media_sync_status().active:
         time.sleep(0.05)
 
 
-SHOW = """async ([face, side, dark]) => {
-  const { SANDBOX, cardDocument, connectFrame } = await import("/assets/study/frame.js");
-  document.querySelector("iframe")?.remove();
-  window.played = []; window.keys = [];
-  const frame = document.createElement("iframe");
-  frame.setAttribute("sandbox", SANDBOX);
-  frame.width = 600;
-  frame.height = 300;
-  frame.srcdoc = cardDocument(face, side, {
-    media: "/api/study/accounts/1/media/", dark, ink: "rgb(240, 240, 240)" });
-  const loaded = new Promise((done) => (frame.onload = done));
-  document.querySelector("main").append(frame);
-  await loaded;
-  return connectFrame(frame, {
-    onKey: (event) => keys.push(event.key), onPlay: (sound) => played.push(sound),
-    onFocus: () => document.querySelector("main").focus() }).heard;
-}"""
-
-
 def _open(site, **options):
     page = site.page(**options)
     page.add_init_script(
-        "if (top === window) { window.calls = []; window.ran = (x) => calls.push(x) }"
+        """if (top === window) {
+          window.calls = []; window.ran = (x) => calls.push(x);
+          window.played = [];
+          HTMLMediaElement.prototype.play = function () {
+            played.push(this.src.split("/").at(-1)); return Promise.resolve() };
+        }"""
     )
-    page.goto(f"{site.address}/study")
-    page.evaluate("document.querySelector('main').tabIndex = -1")
+    page.goto(f"{site.address}/study/review")
+    expect(page.get_by_role("button", name="Show answer")).to_be_focused()
     return page
 
 
-def _next(page) -> dict:
-    return json.loads(page.evaluate("fetch('/api/study/accounts/1/next').then((r) => r.text())"))
-
-
 # The page's policy stops scripts too. The sandbox has to hold without it.
-@pytest.mark.parametrize(("dark", "policy"), [(False, True), (True, True), (False, False)])
-def test_a_hostile_card_runs_nothing(site, hub, dark: bool, policy: bool) -> None:
+@pytest.mark.parametrize(("theme", "policy"), [("light", True), ("dark", True), ("light", False)])
+def test_a_hostile_card_runs_nothing(site, hub, theme: str, policy: bool) -> None:
     _get_media(hub, hub.phone(prepare=_hostile))
-    page = _open(site, bypass_csp=not policy)
-    face = _next(page)["card"]
-    assert face["kind"] == "frame"
+    page = _open(site, theme=theme, bypass_csp=not policy)
     for side in ("front", "back"):
-        page.evaluate(SHOW, [face, side, dark])
         assert page.locator("iframe").get_attribute("sandbox") == "allow-same-origin"
         frame = page.frame_locator("iframe")
         for target in ("#link", "#away", "#svglink", "#submit"):
             frame.locator(target).first.click(force=True)
         page.wait_for_timeout(300)
         assert page.evaluate("calls") == []
-        assert page.url == f"{site.address}/study"
+        assert page.url == f"{site.address}/study/review"
         # The card is still there, in its own style.
         assert frame.locator("#link").first.inner_text() == "link"
-        if not dark:
-            assert (
-                frame.locator("body").evaluate("(body) => getComputedStyle(body).color")
-                == "rgb(1, 2, 3)"
-            )
+        if theme == "light":
+            color = "(body) => getComputedStyle(body).color"
+            assert frame.locator("body").evaluate(color) == "rgb(1, 2, 3)"
+        if side == "front":
+            page.keyboard.press("Space")
+            expect(page.get_by_role("button", name=re.compile("^Good"))).to_be_focused()
+            page.wait_for_timeout(300)
     assert page.evaluate("fetch('/api/status').then((r) => r.status)") == 200
 
 
 def test_a_file_opened_by_itself_runs_nothing(site, hub) -> None:
     _get_media(hub, hub.phone(prepare=_hostile))
     page = _open(site)
-    _next(page)
     address = f"{site.address}/api/study/accounts/1/media/evil.svg"
     until(page, f"fetch('{address}').then((r) => r.ok)")
     other = page.context.new_page()
@@ -145,18 +125,25 @@ def _audio(phone: Collection) -> None:
 def test_sounds_keys_and_height_work_from_inside_the_frame(site, hub) -> None:
     _get_media(hub, hub.phone(prepare=_audio))
     page = _open(site)
-    face = _next(page)["card"]
     until(page, "fetch('/api/study/accounts/1/media/tall.svg').then((r) => r.ok)")
-    heard = page.evaluate(SHOW, [face, "back", False])
+    until(page, "played.length === 1")
+    page.keyboard.press("Space")
+    until(page, "played.length === 2")
+    # It plays by itself, as the deck says: first the front's sound, then the back's.
+    assert page.evaluate("played.splice(0)") == ["one.mp3", "two.mp3"]
     frame = page.frame_locator("iframe")
-    buttons = frame.locator(".replay-button")
-    if heard:
-        for index in range(buttons.count()):
-            buttons.nth(index).click()
-        assert page.evaluate("played") == ["q:0", "a:0"]
+    inside = frame.locator(".replay-button")
+    if inside.first.is_visible():
+        buttons = [inside.nth(0), inside.nth(1)]
+        expected = ["one.mp3", "two.mp3"]
     else:
-        assert not buttons.first.is_visible()
-    frame.locator("#qa").click()
-    until(page, "document.activeElement === document.querySelector('main')")
-    height = page.evaluate("document.querySelector('iframe').getBoundingClientRect().height")
-    assert height > 900
+        # Safari tells the app nothing about clicks in the frame.
+        buttons, expected = [page.get_by_role("button", name="Play the back")], ["two.mp3"]
+    for button in buttons:
+        button.click()
+    assert page.evaluate("played") == expected
+    # The image is higher than the card, and the card scrolls.
+    until(page, "document.querySelector('iframe').getBoundingClientRect().height > 900")
+    until(page, "document.querySelector('.card').scrollHeight > 900")
+    frame.locator("#qa").click(position={"x": 5, "y": 5})
+    expect(page.get_by_role("button", name=re.compile("^Good"))).to_be_focused()
