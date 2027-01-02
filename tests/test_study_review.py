@@ -40,14 +40,19 @@ class App:
     def get(self, path: str, **params) -> dict:
         response = self.client.get(f"/internal/study/accounts/{ALICE}/{path}", params=params)
         assert response.status_code == 200, response.text
-        return response.json()
+        return self._steady(response.json())
 
     def post(self, path: str, body: dict | None = None, status: int = 200, **params) -> dict:
         response = self.client.post(
             f"/internal/study/accounts/{ALICE}/{path}", json=body, params=params
         )
         assert response.status_code == status, response.text
-        return response.json()
+        return self._steady(response.json())
+
+    @staticmethod
+    def _steady(answer: dict) -> dict:
+        """Without the download of images, which ends whenever it likes."""
+        return {name: value for name, value in answer.items() if name != "gettingMedia"}
 
     def request(self, turn: dict, rating: int, taken: int = 4200) -> dict:
         self.sent += 1

@@ -19,7 +19,7 @@ from anki_sync_hub.security import hash_owner_password, new_session_token
 if os.environ.get("RUN_BROWSER_TESTS") != "1":
     collect_ignore_glob = ["*"]
 
-SIZES = {"desktop": (1280, 832), "phone": (390, 844)}
+SIZES = {"desktop": (1280, 832), "phone": (390, 844), "small": (320, 568)}
 
 
 class Service:
@@ -78,7 +78,7 @@ class Site:
         context = self.browser.new_context(
             viewport={"width": width, "height": height},
             color_scheme=theme,
-            has_touch=size == "phone",
+            has_touch=size != "desktop",
             timezone_id="Europe/Riga",
             locale="en-GB",
             **options,
@@ -90,11 +90,14 @@ class Site:
         page = context.new_page()
         page.set_default_timeout(8000)
         page.on("pageerror", lambda error: self.errors.append(str(error)))
-        page.on(
-            "console",
-            lambda message: message.type == "error" and self.errors.append(message.text),
-        )
+        page.on("console", self._listen)
         return page
+
+    def _listen(self, message) -> None:
+        # WebKit says this whenever a card's frame keeps a script from running, as it should.
+        sandboxed = message.text.startswith("Blocked script execution in 'about:srcdoc'")
+        if message.type == "error" and not sandboxed:
+            self.errors.append(message.text)
 
     def close(self) -> None:
         for context in self.contexts:

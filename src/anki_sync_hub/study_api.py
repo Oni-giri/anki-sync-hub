@@ -11,7 +11,7 @@ from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
 from starlette.responses import FileResponse, JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import __version__, study_review
+from . import __version__, study_review, study_stats
 from .db import Database
 from .media import served_type
 from .schemas import StudyAnswer, StudySeen, StudyTimezone, StudyUndo
@@ -109,6 +109,11 @@ def create_study_api(database: Database, study: StudyService) -> FastAPI:
 
     # Each route blocks on its account's lock and on the sync server, so none of them is async.
 
+    @router.get("/accounts/{account_id}/today")
+    def today(account_id: int) -> dict[str, object]:
+        with study.open(account_id, fresh=True) as session:
+            return study_stats.today(session)
+
     @router.get("/accounts/{account_id}/next")
     def next_card(account_id: int, deck: DeckQuery = None) -> dict[str, object]:
         with study.open(account_id) as session:
@@ -137,6 +142,11 @@ def create_study_api(database: Database, study: StudyService) -> FastAPI:
     ) -> dict[str, object]:
         with study.open(account_id) as session:
             return study_review.undo(session, deck, payload.answer_id if payload else None)
+
+    @router.get("/accounts/{account_id}/sync")
+    def sync_state(account_id: int) -> dict[str, object]:
+        with study.open(account_id) as session:
+            return study_review.sync_state(session)
 
     @router.post("/accounts/{account_id}/sync")
     def push(account_id: int) -> dict[str, object]:

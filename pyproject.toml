@@ -45,6 +45,8 @@ exclude = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# Says where a test is stuck.
+faulthandler_timeout = 60
 
 [tool.ruff]
 line-length = 100

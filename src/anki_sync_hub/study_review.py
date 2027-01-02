@@ -91,6 +91,16 @@ def done_today(session: StudySession, deck_id: int | None) -> int:
     )
 
 
+def cards_waiting(session: StudySession, deck_id: int | None) -> dict[str, int] | None:
+    """The learning cards that come back later today, and when the first one does."""
+    cards, first = session.collection.db.first(
+        "SELECT count(), min(due) FROM cards "
+        f"WHERE {_MINUTES} AND due < ? AND {_scope(session, deck_id)}",
+        session.collection.sched.day_cutoff,
+    )
+    return {"cards": cards, "at": first} if cards else None
+
+
 def next_card(session: StudySession, deck_id: int | None) -> dict[str, object]:
     """Hand out the next card of one deck, or of all decks in order."""
     return _next(session, deck_id) | _since(session)
@@ -112,13 +122,10 @@ def _next(session: StudySession, deck_id: int | None) -> dict[str, object]:
         if queued:
             card = Card(collection, backend_card=queued[0].card)
             return _hand_out(session, deck_id, card, queued[0].states)
-    waiting, first = collection.db.first(
-        "SELECT count(), min(due) FROM cards "
-        f"WHERE {_MINUTES} AND due < ? AND {_scope(session, deck_id)}",
-        collection.sched.day_cutoff,
-    )
+    waiting = cards_waiting(session, deck_id)
     if waiting:
-        return _shape(session, deck_id, "waiting") | {"nextAt": first, "nextCards": waiting}
+        later = {"nextAt": waiting["at"], "nextCards": waiting["cards"]}
+        return _shape(session, deck_id, "waiting") | later
     return _shape(session, deck_id, "finished")
 
 
@@ -252,17 +259,21 @@ def _count(node) -> int:
     return node.review_count + node.learn_count + node.new_count
 
 
-def _shape(session: StudySession, deck_id: int | None, state: str) -> dict[str, object]:
-    node = _deck_node(session, deck_id)
+def deck_counts(session: StudySession, deck_id: int | None, node) -> dict[str, int]:
+    """What is left today in a deck, or in all decks if `node` is the whole tree."""
     nodes = node.children if deck_id is None else [node]
     return {
+        "review": sum(node.review_count for node in nodes),
+        "learning": sum(node.learn_count for node in nodes),
+        "new": sum(node.new_count for node in nodes),
+        "done": done_today(session, deck_id),
+    }
+
+
+def _shape(session: StudySession, deck_id: int | None, state: str) -> dict[str, object]:
+    return {
         "state": state,
-        "counts": {
-            "review": sum(node.review_count for node in nodes),
-            "learning": sum(node.learn_count for node in nodes),
-            "new": sum(node.new_count for node in nodes),
-            "done": done_today(session, deck_id),
-        },
+        "counts": deck_counts(session, deck_id, _deck_node(session, deck_id)),
     }
 
 

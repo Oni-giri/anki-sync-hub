@@ -32,6 +32,7 @@ from anki.consts import (
     QUEUE_TYPE_SUSPENDED,
 )
 from anki.scheduler.v3 import CardAnswer, SchedulingStates
+from anki.stats_pb2 import GraphsResponse
 from anki.sync import SyncAuth
 
 from .db import Database
@@ -195,9 +196,9 @@ class StudySession:
     def close(self) -> None:
         collection, self.collection = self.collection, None
         self.day = self.handed = self.undone = None
-        # This cuts a download of images off. Opening it again goes on with that.
-        self.media_started = float("-inf")
         self.steps.clear()
+        # Closing stops the files that are on their way. They go on when it is opened again.
+        self.media_started = float("-inf")
         if collection is not None:
             collection.close()
 
@@ -589,6 +590,11 @@ class StudyService:
 def scheduling_states(collection: Collection, card_id: int) -> SchedulingStates:
     """What each answer would do to a card, wherever it is in the queue."""
     return collection._backend.get_scheduling_states(card_id)
+
+
+def graphs(collection: Collection, search: str, days: int) -> GraphsResponse:
+    """What Anki's own statistics show for some cards and a number of days."""
+    return collection._backend.graphs(search=search, days=days)
 
 
 def stock_style(collection: Collection, stock_kind: int) -> str:
